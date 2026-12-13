@@ -66,7 +66,7 @@ test('scheduler creates one invoice and reminder per window; early renewal exten
  expect((await manage(buyer,'renew',sub,row.revision,{confirmed:true})).invoice).toBe(invoice);const key=crypto.randomUUID();expect((await pay(invoice,key)).status).toBe('saved');const end=(await current()).period_end;expect(Date.parse(end!)).toBeGreaterThan(Date.parse(due)+27*86400000);
  expect((await action(admin,'verify',credit('TESTCREDIT'+key.slice(0,8)),invoice,null,key)).status).toBe('saved');expect((await current()).period_end).toBe(end);
  expect((await db.query('select count(*)::int count from northfield_private.subscription_cycles where invoice_id=$1',[invoice])).rows[0]).toEqual({count:1});
- const eligible=await db.query('select northfield_private.notification_eligible(o.id)eligible from northfield_private.notification_events e join northfield_private.notification_outbox o on o.event_id=e.id where e.subscription_id=$1',[sub]);expect(eligible.rows.every(r=>r['eligible']===false)).toBe(true);
+ const eligible=await db.query<{eligible:boolean}>('select northfield_private.notification_eligible(o.id)eligible from northfield_private.notification_events e join northfield_private.notification_outbox o on o.event_id=e.id where e.subscription_id=$1',[sub]);expect(eligible.rows.every(r=>r['eligible']===false)).toBe(true);
 });
 test('grace and expiry are explicit; late payment starts a new period without suspending websites',async()=>{
  await db.query("update northfield_private.subscriptions set period_start=now()-interval '35 days',period_end=now()-interval '1 day' where id=$1",[sub]);expect((await tick()).status).toBe('ok');expect((await current()).status).toBe('grace');
@@ -80,4 +80,22 @@ test('cancellation prevents renewal and is revision checked; submitted evidence 
  await manage(buyer,'resume',sub,row.revision,{confirmed:true});await db.query("update northfield_private.subscriptions set period_start=now()-interval '25 days',period_end=now()+interval '2 days' where id=$1",[sub]);await tick();row=await current();const invoice=row.invoices[0]!.invoice_id;await action(buyer,'submit',{reference:'PENDING123',confirmed:true},invoice);expect((await manage(buyer,'cancel',sub,row.revision,{confirmed:true})).status).toBe('conflict');
  await action(admin,'reject',{reason:'Synthetic evidence rejected'},invoice);expect((await manage(buyer,'cancel',sub,row.revision,{confirmed:true})).status).toBe('saved');await db.query("update northfield_private.subscriptions set period_start=now()-interval '30 days',period_end=now()-interval '1 hour' where id=$1",[sub]);await tick();expect((await current()).status).toBe('cancelled');
  const grants=await db.query("select has_function_privilege('authenticated','public.subscription_service()','execute') job,has_table_privilege('authenticated','northfield_private.subscriptions','update') direct");expect(grants.rows[0]).toEqual({job:false,direct:false});
+});
+
+test('expired unpaid invoices can be replaced; superseded invoices cannot activate care',async()=>{
+ const fresh=await manage(admin,'create',null,null,{plan:'starter',interval_months:1,confirmed:true});sub=fresh.id;const accepted=await manage(buyer,'accept',sub,1,{confirmed:true});
+ await db.query("update northfield_private.billing_invoices set expires_at=now()-interval '1 day',status='expired' where id=$1",[accepted.invoice]);
+ const renewed=await manage(buyer,'renew',sub,(await current()).revision,{confirmed:true});expect(renewed.status).toBe('saved');expect(renewed.invoice).not.toBe(accepted.invoice);
+ const cycles=await db.query<{superseded:boolean}>('select superseded from northfield_private.subscription_cycles where invoice_id=$1',[accepted.invoice]);expect(cycles.rows[0]!.superseded).toBe(true);
+ await expect(action(admin,'verify',{...credit('SUPERSEDED123'),late_confirmed:true},accepted.invoice)).rejects.toThrow();expect((await current()).status).toBe('pending');
+ const credits=await db.query('select count(*)::int count from northfield_private.billing_credits where invoice_id=$1',[accepted.invoice]);expect(credits.rows[0]).toEqual({count:0});
+ expect((await pay(renewed.invoice!)).status).toBe('saved');
+});
+test('reminder jobs include care metadata, suppress obsolete stages and preserve local founder guards',async()=>{
+ await db.query("update northfield_private.subscriptions set period_start=now()-interval '25 days',period_end=now()+interval '2 days' where id=$1",[sub]);await tick();await tick();
+ await db.exec("update northfield_private.notification_outbox set state='cancelled'");
+ await db.query("update northfield_private.notification_outbox set state='queued' where event_id in(select id from northfield_private.notification_events where subscription_id=$1 and kind='subscription_reminder')",[sub]);
+ const claim=await db.transaction(async tx=>{await tx.exec('set local role service_role');return(await tx.query<{result:{rows:{kind:string;billing:{kind:string};subscription:{stage:string}}[]}}>("select public.notification_service('claim',$1::jsonb)result",[JSON.stringify({allowed:['buyer@example.com'],origin:'http://127.0.0.1:4173',daily_limit:100})])).rows[0]!.result;});expect(claim.rows).toHaveLength(1);expect(claim.rows[0]).toMatchObject({kind:'subscription_reminder',billing:{kind:'subscription'},subscription:{stage:'due_3'}});
+ const result=await db.transaction(async tx=>{await tx.exec('set local role service_role');return(await tx.query<{result:{status:string}}>("select public.service_local_founder($1,'subscription_workspace','{}')result",[admin])).rows[0]!.result;});expect(result.status).toBe('ok');
+ const refundLimit=await db.query("select pg_get_constraintdef(oid) definition from pg_constraint where conrelid='northfield_private.billing_invoices'::regclass and conname='billing_invoices_check'");expect(JSON.stringify(refundLimit.rows)).toContain('refunded_paise <= amount_paise');
 });
