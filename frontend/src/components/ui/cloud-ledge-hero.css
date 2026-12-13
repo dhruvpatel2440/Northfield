@@ -1,0 +1,194 @@
+.cloud-ledge {
+  --ledge-x: 0;
+  --ledge-y: 0;
+  --ledge-ink: #fff5e3;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  align-items: start;
+  min-block-size: min(840px, calc(100svh - 6rem));
+  margin-inline: clamp(.65rem, 1.05vw, 1.2rem);
+  padding: clamp(1.4rem, 5.6svh, 4rem) clamp(1rem, 4.5vw, 5rem) clamp(.85rem, 2svh, 1.5rem);
+  border-radius: clamp(1.1rem, 2vw, 2rem);
+  background: #0d1b30;
+  color: var(--ledge-ink);
+}
+
+.cloud-ledge-art {
+  position: absolute;
+  bottom: -28px;
+  left: -28px;
+  width: max(110%, 860px);
+  aspect-ratio: 3 / 2;
+  pointer-events: none;
+  transition: transform .5s cubic-bezier(.22, .61, .36, 1);
+}
+
+.cloud-ledge-art img,
+.cloud-ledge-foreground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.cloud-ledge-sky {
+  z-index: -1;
+  transform: translate(calc(var(--ledge-x) * -12px), calc(var(--ledge-y) * -8px));
+}
+
+.cloud-ledge-near-clouds {
+  position: absolute;
+  inset: 0;
+  /* Feather the moving cloud bank into the distant painting below the headline. */
+  mask-image: radial-gradient(ellipse 68% 40% at 68% 77%, #000 28%, transparent 94%);
+  opacity: .74;
+}
+
+.cloud-ledge-cliff {
+  z-index: 2;
+  transform: translate(calc(var(--ledge-x) * -36px), calc(var(--ledge-y) * -20px));
+}
+
+.cloud-ledge-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cloud-ledge-wires path {
+  fill: none;
+  stroke: #141110;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.cloud-ledge-glow {
+  position: absolute;
+  left: 41.28%;
+  top: 66.99%;
+  width: 28%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe3a66b, #f9ac5630 26%, transparent 62%);
+  mix-blend-mode: screen;
+}
+
+.cloud-ledge-vignette {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to top, #0a151dea, transparent 23%);
+}
+
+.cloud-ledge-headline {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  text-align: center;
+  transition: transform .45s cubic-bezier(.22, .61, .36, 1);
+  transform: translate(calc(var(--ledge-x) * -19px), calc(var(--ledge-y) * -10px));
+}
+
+.cloud-ledge-eyebrow {
+  margin-bottom: clamp(.55rem, 2svh, 1.15rem);
+  color: #e4efc5;
+  font-size: clamp(.72rem, 1vw, .86rem);
+  font-weight: 650;
+}
+
+.cloud-ledge h1 {
+  margin: 0;
+  font: 400 clamp(2rem, min(5.65vw, 9svh), 5.6rem)/.99 Georgia, serif;
+  letter-spacing: -.068em;
+  text-wrap: balance;
+}
+
+.cloud-ledge h1 em {
+  color: #e4efc5;
+  filter: drop-shadow(calc(var(--ledge-x) * -4px) calc(var(--ledge-y) * -4px) 12px #fbc68045);
+}
+
+.cloud-ledge-actions {
+  z-index: 4;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: .85rem;
+  padding-block-start: clamp(.7rem, 2.5svh, 1.35rem);
+  text-align: center;
+}
+
+.cloud-ledge-actions p {
+  margin: 0;
+  color: #fff5e3;
+  font-size: clamp(.82rem, 1.2vw, 1.05rem);
+  line-height: 1.55;
+  text-shadow: 0 1px 9px #0d1b30, 0 1px 3px #0d1b30;
+}
+
+.cloud-ledge-actions .site-cta { min-height: 44px; }
+
+.cloud-ledge-footer {
+  z-index: 4;
+  grid-row: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 .75rem;
+  min-block-size: 44px;
+  margin-block-start: clamp(7rem, 21svh, 12rem);
+  border-top: 1px solid #fff5e342;
+}
+
+.cloud-ledge-footer :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  font-size: .76rem;
+  font-weight: 600;
+}
+
+.cloud-ledge-footer :is(a, button):hover { color: var(--lime); }
+.cloud-ledge :is(a, button):focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+
+@media (min-width: 900px) {
+  .cloud-ledge-headline, .cloud-ledge-actions { margin-inline-start: 24%; }
+}
+
+@media (max-width: 599px) {
+  .cloud-ledge { padding-inline: .9rem; }
+  .cloud-ledge h1 { font-size: clamp(1.72rem, 7.8vw, 2.75rem); }
+  .cloud-ledge-footer { justify-content: center; }
+  .cloud-ledge-footer :is(a, button) { font-size: .69rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cloud-ledge-sky > img { animation: ledge-sky-fade .8s ease-out both, ledge-drift 30s ease-in-out infinite alternate; }
+  .cloud-ledge-near-clouds img { animation: ledge-sky-fade .8s ease-out both, ledge-near-drift 14s ease-in-out infinite alternate; }
+  .cloud-ledge-foreground { animation: ledge-rise 1s cubic-bezier(.22, .61, .36, 1) .2s both; }
+  .cloud-ledge-wires path { stroke-dasharray: 1; animation: ledge-wires 1.3s ease-out .35s both; }
+  .cloud-ledge-glow { animation: ledge-glow 4s ease-in-out .8s infinite alternate; }
+  .cloud-ledge[data-motion="paused"] :is(.cloud-ledge-sky img, .cloud-ledge-foreground, .cloud-ledge-wires path, .cloud-ledge-glow) { animation-play-state: paused; }
+  @keyframes ledge-sky-fade { from { opacity: .45; } to { opacity: 1; } }
+  @keyframes ledge-drift { from { translate: -8px 0; } to { translate: 8px 0; } }
+  @keyframes ledge-near-drift { from { translate: -24px 3px; } to { translate: 24px -5px; } }
+  @keyframes ledge-rise { from { translate: 0 34px; opacity: .5; } to { translate: 0 0; opacity: 1; } }
+  @keyframes ledge-wires { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes ledge-glow { from { opacity: .35; scale: .85; } to { opacity: .9; scale: 1.07; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud-ledge :is(.cloud-ledge-art, .cloud-ledge-headline) { transform: none; transition: none; }
+  .cloud-ledge-near-clouds { display: none; }
+  .cloud-ledge .cloud-ledge-pause { display: none; }
+}

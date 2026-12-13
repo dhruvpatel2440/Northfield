@@ -1,0 +1,27 @@
+# Dependencies and generated output
+node_modules/
+.output/
+dist/
+.tanstack/
+.wrangler/
+coverage/
+
+# Local credentials, private runtime data and browser sessions
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+.northfield/
+.playwright-cli/
+**/supabase/.temp/
+/My Work/work.txt
+*.pem
+*.key
+
+# Logs and operating system files
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+Desktop.ini
