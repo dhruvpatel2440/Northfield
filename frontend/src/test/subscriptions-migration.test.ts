@@ -15,7 +15,8 @@ import notifications from "../../supabase/migrations/20261213134103_project_noti
 import notificationFairness from "../../supabase/migrations/20261213135041_notification_queue_fairness.sql?raw";
 import meetings from "../../supabase/migrations/20261213141511_meetings.sql?raw";
 import billingNotifications from "../../supabase/migrations/20261213144636_billing_notifications.sql?raw";
-import subscriptions from "../../supabase/migrations/20261213145754_subscriptions.sql?raw";
+import subscriptions from "../../supabase/migrations/20261213151043_subscriptions.sql?raw";
+import schedulerSafety from "../../supabase/migrations/20261213151539_subscription_scheduler_safety.sql?raw";
 const db = new PGlite();
 const admin = crypto.randomUUID(), buyer = crypto.randomUUID(), other = crypto.randomUUID(), member = crypto.randomUUID();
 
@@ -35,7 +36,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'',true),'''')::uuid';
     create function auth.jwt() returns jsonb language sql stable as 'select jsonb_build_object(''aal'',current_setting(''request.jwt.claim.aal'',true))';
     grant usage on schema auth to authenticated; grant execute on function auth.uid(),auth.jwt() to authenticated;`);
-  for (const migration of [intake, identity, space, founder, billing, indexes, localFounder, management, reviews, projectFiles, notifications, notificationFairness, meetings, billingNotifications, subscriptions]) await db.exec(migration);
+  for (const migration of [intake, identity, space, founder, billing, indexes, localFounder, management, reviews, projectFiles, notifications, notificationFairness, meetings, billingNotifications, subscriptions, schedulerSafety]) await db.exec(migration);
   await db.query("insert into auth.users values($1,'founder@example.com',now()),($2,'buyer@example.com',now()),($3,'other@example.com',now()),($4,'member@example.com',now())", [admin, buyer, other, member]);
   await db.query("insert into public.founder_admins(user_id) values($1)", [admin]);
 }, 120000);
@@ -61,7 +62,7 @@ test('calendar arithmetic preserves month ends, leap days and India wall clock',
 });
 test('scheduler creates one invoice and reminder per window; early renewal extends exactly once',async()=>{
  expect((await manage(buyer,'renew',sub,(await current()).revision,{confirmed:true})).status).toBe('early');await db.query("update northfield_private.subscriptions set period_start=now()-interval '25 days',period_end=now()+interval '5 days',anchor_day=extract(day from now()+interval '5 days') where id=$1",[sub]);
- expect((await tick()).status).toBe('ok');expect((await tick()).status).toBe('ok');let row=await current();const due=row.period_end!,invoice=row.invoices[0]!.invoice_id;
+ expect((await tick()).status).toBe('ok');expect((await tick()).status).toBe('ok');const row=await current();const due=row.period_end!,invoice=row.invoices[0]!.invoice_id;
  const reminders=await db.query("select count(*)::int count from northfield_private.notification_events where subscription_id=$1",[sub]);expect(reminders.rows[0]).toEqual({count:1});
  expect((await manage(buyer,'renew',sub,row.revision,{confirmed:true})).invoice).toBe(invoice);const key=crypto.randomUUID();expect((await pay(invoice,key)).status).toBe('saved');const end=(await current()).period_end;expect(Date.parse(end!)).toBeGreaterThan(Date.parse(due)+27*86400000);
  expect((await action(admin,'verify',credit('TESTCREDIT'+key.slice(0,8)),invoice,null,key)).status).toBe('saved');expect((await current()).period_end).toBe(end);
@@ -99,3 +100,4 @@ test('reminder jobs include care metadata, suppress obsolete stages and preserve
  const result=await db.transaction(async tx=>{await tx.exec('set local role service_role');return(await tx.query<{result:{status:string}}>("select public.service_local_founder($1,'subscription_workspace','{}')result",[admin])).rows[0]!.result;});expect(result.status).toBe('ok');
  const refundLimit=await db.query("select pg_get_constraintdef(oid) definition from pg_constraint where conrelid='northfield_private.billing_invoices'::regclass and conname='billing_invoices_check'");expect(JSON.stringify(refundLimit.rows)).toContain('refunded_paise <= amount_paise');
 });
+
