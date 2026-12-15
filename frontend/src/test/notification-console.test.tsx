@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectNotifications } from "../components/app/ProjectNotifications";
 const base = { kind: "feedback", project_title: "Client website", revision: 3, recipient_email: "founder@example.com", attempts: 1, provider_id: null, error_code: null, created_at: "2026-12-13T10:00:00Z", updated_at: "2026-12-13T10:00:00Z" };
@@ -8,11 +8,17 @@ it("distinguishes acceptance and delivery, filters history and offers no retry f
   vi.stubGlobal("fetch", vi.fn(() => reply({ enabled: true, mode: "test", rows: [{ ...base, id: "1", state: "accepted" }, { ...base, id: "2", state: "delivered" }, { ...base, id: "3", state: "uncertain" }] })));
   render(<ProjectNotifications />);
   await screen.findByText("Notifications connected");
-  expect(screen.getAllByText("Accepted by Brevo").length).toBeGreaterThan(0);
+  const notifications = screen.getAllByRole("article");
+  expect(notifications).toHaveLength(3);
+  expect(within(notifications[0]!).getByText("Accepted by Brevo")).toBeTruthy();
+  expect(within(notifications[1]!).getByText("Delivered")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Review retry" })).toBeNull();
   fireEvent.change(screen.getByRole("combobox", { name: "Delivery status" }), { target: { value: "uncertain" } });
-  expect(screen.getAllByRole("listitem")).toHaveLength(1);
-  expect(screen.getByText(/provider may have accepted/)).toBeTruthy();
+  const visibleNotifications = screen.getAllByRole("article");
+  expect(visibleNotifications).toHaveLength(1);
+  expect(within(visibleNotifications[0]!).getByText("Needs delivery check")).toBeTruthy();
+  expect(within(visibleNotifications[0]!).getByText(/provider may have accepted/)).toBeTruthy();
+  expect(within(visibleNotifications[0]!).queryByRole("button", { name: "Review retry" })).toBeNull();
 });
 it("requires a review step for retrying confirmed failures", async () => {
   const fetcher = vi.fn((_url: string, init?: RequestInit) => reply(init?.method === "POST" ? { enabled: true, processed: 1 } : { enabled: true, mode: "test", rows: [{ ...base, id: "b777ff74-95d0-4c3a-823b-b3cd187e5ec3", state: "failed" }] }));

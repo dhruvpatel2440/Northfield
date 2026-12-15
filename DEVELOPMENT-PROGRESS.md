@@ -2,6 +2,10 @@
 
 This record compares the development prompts with the current implementation. It is not a claim that every original acceptance criterion or production gate has passed. Existing owner changes, account assignments, themes, prices and local secrets were preserved.
 
+## GitHub CI repair — 15 December 2026
+
+Run `49611376653` failed in `actions/setup-node` because its cache dependency path, `frontend/package-lock.json`, did not exist in Git. The npm lockfile is now committed and includes Linux native dependencies. A clean isolated install without `.env.local`, local typecheck and lint passed. Follow-up GitHub run `49613756813` also passed dependency setup, install, typecheck and lint, then exposed one stale notification test (195 of 196 tests passed). The test expected list items after the existing paginated UI switched to articles; it now checks visible notification articles, distinct acceptance/delivery states, filtering and the absence of uncertain-send retry controls. Both focused notification tests passed locally. Check the latest workflow for final suite/build status; the original 188-test checkpoint below is historical. No application behaviour, hosted SQL, credentials or mail configuration changed in this repair.
+
 ## Work completed in the current continuation
 
 | Area | Current implementation |
