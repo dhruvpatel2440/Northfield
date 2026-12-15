@@ -7,19 +7,20 @@ import { SectionHeading, pageMeta, secondaryAction } from "@/components/site/Con
 import HoverRevealCards from "@/components/ui/cards";
 import { ArtCover } from "@/components/site/ArtCover";
 import ReadingMorphCard from "@/components/ui/reading-morph-card";
-import { projectPreviews } from "@/lib/project-previews";
-import { useDemoData } from "@/lib/demo-session";
-import { formatInr, listCaseStudies, queryProducts } from "@/lib/mock/adapter";
+import { getPublishedPortfolio, getPublishedMarket, portfolioPreview } from "@/lib/portfolio";
+import { formatInr, queryProducts } from "@/lib/mock/adapter";
 
 export const Route = createFileRoute("/")({
   head: () => pageMeta("Websites, design and templates", "Northfield Studio builds useful websites, graphics and Canva templates for small businesses and organisers.", { image: "/media/kit/core.webp" }),
+  loader: async () => { const [portfolio, market] = await Promise.all([getPublishedPortfolio(), getPublishedMarket()]); return { portfolio, market }; },
+  staleTime: 0,
   component: Home,
 });
 
 function Home() {
   const navigate = Route.useNavigate();
-  const { hiddenProjects, hiddenProducts } = useDemoData();
-  const work = listCaseStudies().filter((project) => !hiddenProjects.includes(project.slug)).slice(0, 4);
+  const { portfolio, market } = Route.useLoaderData();
+  const work = portfolio.slice(0, 4);
   return (
     <>
       <CloudLedgeHero />
@@ -34,7 +35,7 @@ function Home() {
         </p>
         <div className="home-work-morph mt-8">
           {work.map((project, index) => {
-            const preview = projectPreviews[project.slug]!;
+            const preview = portfolioPreview(project);
             return <article key={project.slug} className="morph-project-feature home-work-card" data-home-shape={index === 0 || index === 3 ? "rectangle" : "square"}>
               <ReadingMorphCard title={preview.title} author={project.sector + " · Concept work"}
                 synopsis={project.summary} scenes={preview.scenes} height="var(--home-preview-height)"
@@ -64,7 +65,7 @@ function Home() {
           <Link to="/market" search={{}} className={secondaryAction}>Browse all packs <ArrowRight size={17} aria-hidden /></Link>
         </SectionHeading>
         <p className="mt-4 max-w-xl text-muted-foreground">Editable Canva packs for busy cafés, hosts and student teams. Swap in your copy and make the design yours.</p>
-        <HoverRevealCards className="mt-8 template-reveal" items={queryProducts({}).filter((product) => !hiddenProducts.includes(product.slug)).slice(0, 4).map((product) => ({
+        <HoverRevealCards className="mt-8 template-reveal" items={queryProducts({}).flatMap(product => { const entry = market.find(item => item.slug === product.slug); return entry ? [{ ...product, priceInr: entry.price_paise / 100 }] : []; }).slice(0, 4).map((product) => ({
           id: product.slug, title: product.name, subtitle: `${product.count} templates · ${formatInr(product.priceInr)}`,
           href: `/market/${product.slug}`,
           artwork: <ArtCover title={product.name} palette={product.palette} motif={product.motif} />,

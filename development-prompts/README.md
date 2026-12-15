@@ -1,5 +1,7 @@
 # Northfield Studio development prompts
 
+> Current implementation: the app has progressed beyond the original demo frontend. Read [the handoff](../NEXT-ACCOUNT-HANDOFF.md), [current development evidence](../DEVELOPMENT-PROGRESS.md) and feature documents before interpreting the older setup/prototype descriptions below. The existing React/TanStack implementation remains the chosen codebase.
+
 Start with [00 Master build prompt](00-master-build-prompt.md). Give your coding agent the master prompt, [shared platform contracts](platform-contracts.md), and the prompt for the module you want implemented. Keep this folder in the project so the agent can read the linked files. For a frontend prototype, use the separate [Lovable frontend prompt](lovable-frontend-prompt.md).
 
 The unpublished [Northfield Studio prototype in Lovable](https://lovable.dev/projects/5048f3ea-9cf7-4d2d-b35d-f88287fad54f) contains the opening hero and page shells. Lovable stopped at the workspace credit limit. The [frontend brief](lovable-frontend-prompt.md#resume-the-existing-lovable-prototype) includes a continuation prompt for that project.

@@ -1,24 +1,28 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useListPreference } from "./WorkspaceLayout";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Download, FileUp } from "lucide-react";
 import { primaryAction, secondaryAction } from "@/components/site/Content";
 import { FILE_ACCEPT, MAX_FILE_BYTES, type ProjectFile } from "@/lib/project-files-contract";
 import { Panel, Status } from "./Workspace";
+import { RecordPages, WorkspaceBoard } from "./WorkspaceLayout";
 
 const fileSize = (bytes: number) => bytes >= 1024 * 1024 ? (bytes / (1024 * 1024)).toFixed(1) + " MB" : Math.max(1, Math.ceil(bytes / 1024)) + " KB";
 type FileProject = { id: string; title: string; published?: boolean };
 export function ProjectFileLibrary({ projects, founder = false, onChanged }: { projects: FileProject[]; founder?: boolean; onChanged?: () => void }) {
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useListPreference<string>("files-project", "");
   const project = projects.find(item => item.id === selected) ?? projects[0];
   if (!project) return <Panel title="Project files"><p>{founder ? "Create a project before adding files." : "Files will appear when the studio shares a project with you."}</p></Panel>;
-  return <div className="grid min-w-0 gap-5"><Panel title="Project file library"><label className="field">Choose project<select value={project.id} onChange={event => setSelected(event.target.value)}>{projects.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label></Panel><ProjectFiles key={project.id} project={project} founder={founder} {...(onChanged ? { onChanged } : {})} /></div>;
+  const picker = <label className="field">Choose project<select value={project.id} onChange={event => setSelected(event.target.value)}>{projects.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>;
+  return <ProjectFiles key={project.id} project={project} founder={founder} picker={picker} {...(onChanged ? { onChanged } : {})} />;
 }
 export function ProjectFilesDisclosure(props: { project: FileProject; founder?: boolean; onChanged?: () => void }) {
   const [open, setOpen] = useState(false);
-  return <details className="workspace-disclosure mt-5" onToggle={event => setOpen(event.currentTarget.open)}><summary>Project files and deliverables</summary>{open && <div className="p-2 sm:p-3"><ProjectFiles {...props} /></div>}</details>;
+  return <details className="workspace-disclosure mt-5" onToggle={event => { if (event.currentTarget.open) setOpen(true); }}><summary>Project files and deliverables</summary>{open && <div className="p-2 sm:p-3"><ProjectFiles {...props} /></div>}</details>;
 }
-export function ProjectFiles({ project, founder = false, onChanged }: { project: FileProject; founder?: boolean; onChanged?: () => void }) {
+export function ProjectFiles({ project, founder = false, onChanged, picker }: { project: FileProject; founder?: boolean; onChanged?: () => void; picker?: ReactNode }) {
   const [files, setFiles] = useState<ProjectFile[]>([]), [loading, setLoading] = useState(true), [message, setMessage] = useState("");
   const [pending, setPending] = useState(false), [selected, setSelected] = useState<File | null>(null);
+  const [query, setQuery] = useListPreference<string>("files-search:" + project.id, "");
   const [review, setReview] = useState<{ id: string; action: "publish" | "remove"; published?: boolean; key: string } | null>(null);
   const retry = useRef({ fingerprint: "", key: "" });
   const [downloading, setDownloading] = useState<string | null>(null);
@@ -82,7 +86,9 @@ export function ProjectFiles({ project, founder = false, onChanged }: { project:
     } catch (error) { setMessage(error instanceof Error ? error.message : "Download failed. Please retry."); }
     finally { downloadLock.current = false; setDownloading(null); }
   }
-  return <Panel title={project.title + " · Files"}>
+  const matches = (file: ProjectFile) => file.name.toLowerCase().includes(query.trim().toLowerCase());
+  const uploadCard = <Panel title={founder ? "Upload a deliverable" : "Upload a project asset"} accent={!!picker}>
+    {picker && <div className="mb-4">{picker}</div>}
     <p className="text-sm text-muted-foreground">{founder ? "Client assets and private studio deliverables. Share a deliverable explicitly to make it available to this client organisation." : "Upload your logos, images and project documents. Assets are shared with your organisation and the studio."}</p>
     {founder && project.published === false && <p className="mt-3 text-sm">This project is private. Share it from Projects before sharing deliverables. <a className="underline" href="/console?tab=projects">Manage project visibility</a></p>}
     <form onSubmit={upload} className="mt-5 grid min-w-0 gap-3">
@@ -92,10 +98,15 @@ export function ProjectFiles({ project, founder = false, onChanged }: { project:
       <button type="submit" disabled={pending || !selected} className={primaryAction}><FileUp size={16} aria-hidden />{pending ? "Saving…" : founder ? "Upload privately" : "Upload asset"}</button>
     </form>
     <p role="status" aria-live="polite" className="mt-3 break-words text-sm">{message}</p>
-    <button type="button" disabled={loading || pending} className={secondaryAction + " mt-3"} onClick={() => { setMessage(""); void load(); }}>Refresh files</button>
+  </Panel>;
+  const searchCard = <Panel title={project.title + " · Files"}>
+    <button type="button" disabled={loading || pending} className={secondaryAction} onClick={() => { setMessage(""); void load(); }}>Refresh files</button>
     {loading && <p role="status" className="mt-4 text-sm">Loading project files…</p>}
     {!loading && !files.length && <p className="mt-4 text-sm text-muted-foreground">No shared files yet. New uploads will appear here.</p>}
-    <ul className="mt-5 grid min-w-0 gap-4">{files.map(file => <li key={file.id} className="grid min-w-0 gap-3 rounded-2xl border border-rule bg-background/40 p-4">
+    <label className="field mt-4">Search project files<input type="search" maxLength={100} value={query} onChange={event => setQuery(event.target.value)} /></label>
+    {files.length > 0 && !files.some(matches) && <p className="mt-4 text-sm text-muted-foreground">No files match this search.</p>}
+  </Panel>;
+  const library = <RecordPages label="files" listKey={"files:" + project.id} singleColumn={!picker} items={files} identify={file => file.id} matches={matches} filterKey={query} render={file => <article className="grid min-w-0 gap-3 workspace-inset border p-4">
       <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="min-w-0 break-all font-medium">{file.name}</h3><Status tone={file.published ? "good" : "neutral"}>{file.kind === "asset" ? "Client asset" : file.published ? "Shared deliverable" : "Private deliverable"}</Status></div>
       <p className="text-xs text-muted-foreground">{fileSize(file.size)} · Revision {file.revision} · {new Date(file.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
       <div className="flex flex-wrap gap-2"><a href={endpoint + "&download=" + encodeURIComponent(file.id)} download={file.name} aria-disabled={downloading !== null} onClick={event => { event.preventDefault(); void download(file); }} className={secondaryAction}><Download size={15} aria-hidden />{downloading === file.id ? "Downloading…" : "Download"}</a>
@@ -103,6 +114,6 @@ export function ProjectFiles({ project, founder = false, onChanged }: { project:
         {(founder || file.mine) && <button type="button" disabled={pending} className={secondaryAction} onClick={() => setReview({ id: file.id, action: "remove", key: crypto.randomUUID() })}>Remove file</button>}
       </div>
       {review?.id === file.id && <div className="grid gap-3 rounded-xl border border-rule p-3"><p className="break-words text-sm">{review.action === "remove" ? "Permanently remove this file? Its download will stop working immediately." : review.published ? "Share this deliverable with the project organisation and request review? This creates a new project revision; older approvals do not approve it." : "Make this deliverable private? This removes client download access and creates a new project revision."}</p>{file.kind === "deliverable" && file.published && review.action === "remove" && <p className="text-sm">Removing a shared deliverable also creates a new review revision.</p>}<div className="flex flex-wrap gap-2"><button type="button" disabled={pending} className={primaryAction} onClick={() => void change()}>{pending ? "Saving…" : "Confirm file change"}</button><button type="button" disabled={pending} className={secondaryAction} onClick={() => setReview(null)}>Cancel</button></div></div>}
-    </li>)}</ul>
-  </Panel>;
+    </article>} />;
+  return picker ? <WorkspaceBoard tools={<>{uploadCard}{searchCard}</>}>{library}</WorkspaceBoard> : <div className="workspace-card-stack">{uploadCard}{searchCard}{library}</div>;
 }

@@ -4,6 +4,8 @@ import { ArrowUpRight, Bell, Menu, Moon, Sun, X } from "lucide-react";
 import { MotionConfig, animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { NavTab } from "@/components/app/Workspace";
+import { WorkspacePageSize } from "@/components/app/WorkspaceLayout";
+import { useWorkspaceScroll } from "@/components/app/useWorkspaceScroll";
 import { Wordmark } from "@/components/site/Mark";
 import { useDemoData } from "@/lib/demo-session";
 
@@ -89,6 +91,7 @@ type DashboardProps<T extends string> = {
 };
 
 export default function CorbelDashboard<T extends string>({ workspace = "founder", caption, tabs, current, onSelect, children }: DashboardProps<T>) {
+  const scrollMain = useWorkspaceScroll(workspace, current);
   const config = workspaces[workspace];
   const hasActivity = workspace === "founder";
   const [theme, setTheme] = useState<Theme>("light");
@@ -100,6 +103,7 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
   const tabsFor = (keys: readonly string[]) => keys.flatMap((key) => tabs.filter((tab) => tab.key === key));
   const primary = tabsFor(config.primary);
   const selected = tabs.find((tab) => tab.key === current);
+  const SectionIcon = current === "overview" ? undefined : selected?.icon;
   const inDock = tabsFor([...config.dockStart, ...config.dockEnd]).some((tab) => tab.key === current);
   const detail = tool === "activity";
 
@@ -126,7 +130,7 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
   }
 
   return <MotionConfig reducedMotion="user">
-    <div className="corbel-console workspace-view" data-workspace={workspace} data-console-theme={theme}>
+    <div className="corbel-console workspace-view" data-workspace={workspace} data-console-theme={theme} data-section-tone={selected?.tone}>
       <a href="#workspace-main" className="skip-link">Skip to workspace content</a>
       <header className="corbel-header">
         <Link to="/" className="corbel-home" aria-label="Northfield Studio home"><Wordmark /></Link>
@@ -155,15 +159,15 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
             {theme === "light" ? <Moon size={20} aria-hidden /> : <Sun size={20} aria-hidden />}
           </button>
         </nav>
-        <main id="workspace-main" tabIndex={-1} className="corbel-main">
-          <div className="corbel-page-heading">
+        <main ref={scrollMain} id="workspace-main" tabIndex={-1} className="corbel-main">
+          <header className={SectionIcon ? "corbel-page-heading corbel-section-heading" : "corbel-page-heading"}>
             <div className="min-w-0">
               <p className="eyebrow mb-2">{caption ?? config.title}</p>
               <RiseTitle key={current} title={selected?.title ?? "Overview"} />
             </div>
-            <span className="workspace-demo">{workspace === "client" ? "Private workspace" : "Private console"}</span>
-          </div>
-          {children}
+            {SectionIcon && <span className="corbel-section-icon"><SectionIcon size={24} aria-hidden /></span>}
+          </header>
+          <WorkspacePageSize key={workspace} workspace={workspace}>{children}</WorkspacePageSize>
         </main>
       </div>
       <CorbelSheet open={tool !== null} title={detail ? "Recent activity" : config.sectionsLabel} onClose={() => setTool(null)}>

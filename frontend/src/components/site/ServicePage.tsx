@@ -4,8 +4,7 @@ import { ProjectImage, SectionHeading, primaryAction, secondaryAction } from "./
 import HoverRevealCards from "@/components/ui/cards";
 import { projectPreviews } from "@/lib/project-previews";
 import { HeadingReveal } from "@/components/ui/heading-reveal";
-import { listCaseStudies } from "@/lib/mock/adapter";
-import { useDemoData } from "@/lib/demo-session";
+import type { PublicCaseStudy } from "@/lib/studio-contract";
 
 const serviceCopy = {
   web: {
@@ -30,10 +29,9 @@ const serviceCopy = {
   },
 };
 
-export function ServicePage({ kind }: { kind: "web" | "design" }) {
-  const { hiddenProjects } = useDemoData();
+export function ServicePage({ kind, portfolio }: { kind: "web" | "design"; portfolio: PublicCaseStudy[] }) {
   const service = serviceCopy[kind];
-  const projects = listCaseStudies(kind === "web" ? "Web" : "Design").filter((project) => !hiddenProjects.includes(project.slug));
+  const projects = portfolio.filter(project => project.discipline === (kind === "web" ? "Web" : "Design"));
   return (
     <>
       <section className="kit-split container-x section-space border-b border-rule">
@@ -65,7 +63,7 @@ export function ServicePage({ kind }: { kind: "web" | "design" }) {
           <SectionHeading label="Concept portfolio" title="See it in practice." />
           <HoverRevealCards className="mt-8 service-reveal" items={projects.map((project) => ({
             id: project.slug, title: projectPreviews[project.slug]?.title ?? project.title,
-            subtitle: `${project.discipline} · ${project.sector} · Concept work`,
+            subtitle: `${project.discipline} · ${project.sector} · ${project.label}`,
             href: `/work/${project.slug}`, artwork: <ProjectImage project={project} />,
           }))} />
         </div>

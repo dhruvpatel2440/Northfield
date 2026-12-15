@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { ArtCover } from "./ArtCover";
-import { ConceptTag } from "./DemoNote";
 import { formatInr } from "@/lib/mock/adapter";
 import type { CaseStudy, Product } from "@/lib/mock/types";
 
@@ -37,7 +36,8 @@ export function SectionHeading({ label, title, children }: { label: string; titl
   );
 }
 
-export function ProjectImage({ project }: { project: CaseStudy }) {
+export function ProjectImage({ project }: { project: CaseStudy & { cover_url?: string } }) {
+  if (project.cover_url) return <img src={project.cover_url} alt={project.title + " · " + project.label} width={1440} height={960} loading="lazy" decoding="async" className="size-full object-cover" />;
   if (project.slug === "ember-and-oat-cafe-menu") {
     return <img src="/media/ember-and-oat.webp" {...responsiveImage("/media/ember-and-oat.webp")} width={1440} height={960} loading="lazy" decoding="async" alt="Ember & Oat's concept café menu on a phone beside a cup of coffee" className="size-full object-cover" />;
   }
@@ -57,7 +57,7 @@ export function WorkCard({ project }: { project: CaseStudy }) {
       <Link to="/work/$slug" params={{ slug: project.slug }} className="cinema-tile group block">
         <div className="tile-image relative overflow-hidden bg-carbon">
           <div className="size-full transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.03]"><ProjectImage project={project} /></div>
-          <ConceptTag className="absolute left-3 top-3" />
+          <span className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-xs">{project.label}</span>
         </div>
         <div className="flex items-start justify-between gap-4 p-4">
           <div>

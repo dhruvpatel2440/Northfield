@@ -1,11 +1,13 @@
+import { StudioOperations } from "@/components/app/StudioOperations";
+import { Design } from "@/components/app/Design";
+import { FounderWebsites } from "@/components/app/Websites";
 import { AuthGate } from "@/components/app/AuthGate";
-import { LiveIntake } from "@/components/app/LiveIntake";
+import { FounderLeads } from "@/components/app/Leads";
 import { createFileRoute } from "@tanstack/react-router";
-import { Building2, CalendarDays, CircleHelp, CreditCard, FolderKanban, History, LayoutDashboard, Mail, Palette, Receipt, Settings, ShoppingBag, Users, Images, Package, Files } from "lucide-react";
+import { Globe, Building2, CalendarDays, CircleHelp, CreditCard, FolderKanban, History, LayoutDashboard, Mail, Palette, Receipt, Settings, ShoppingBag, Users, Images, Package, Files } from "lucide-react";
 import { pageMeta } from "@/components/site/Content";
 import { Subscriptions } from "@/components/app/Subscriptions";
 import { ProjectNotifications } from "@/components/app/ProjectNotifications";
-import { FounderPublishing, FounderRequests, FounderSettings } from "@/components/app/FounderConsole";
 import { FounderBillingLive } from "@/components/app/Billing";
 import { LiveFounder } from "@/components/app/LiveFounder";
 import CorbelDashboard from "@/components/ui/corbel-sales-dashboard";
@@ -14,19 +16,22 @@ import { RetainedViews } from "@/components/app/RetainedViews";
 
 const tabs = [
   { key: "overview", title: "Overview", icon: LayoutDashboard },
-  { key: "leads", title: "Leads", icon: Users },
+  { key: "leads", title: "Leads", icon: Users, tone: "lavender" },
   { key: "organizations", title: "Clients & organisations", icon: Building2 },
   { key: "projects", title: "Projects", icon: FolderKanban },
+  { key: "websites", title: "Client websites", icon: Globe },
   { key: "files", title: "Project files", icon: Files },
-  { key: "design", title: "Design requests", icon: Palette },
-  { key: "support", title: "Support tickets", icon: CircleHelp },
-  { key: "market", title: "Template products", icon: Package },
-  { key: "orders", title: "Orders", icon: ShoppingBag },
-  { key: "billing", title: "Payment verification", icon: CreditCard },
-  { key: "subscriptions", title: "Plans and renewals", icon: Receipt },
-  { key: "meetings", title: "Meetings", icon: CalendarDays },
-  { key: "communications", title: "Email management", icon: Mail },
-  { key: "portfolio", title: "Portfolio", icon: Images },
+  { key: "design", title: "Design requests", icon: Palette, tone: "lavender" },
+  { key: "support", title: "Support tickets", icon: CircleHelp, tone: "sand" },
+  { key: "market", title: "Template products", icon: Package, tone: "lavender" },
+  { key: "orders", title: "Orders", icon: ShoppingBag, tone: "sand" },
+  { key: "billing", title: "Payment verification", icon: CreditCard, tone: "sand" },
+  { key: "subscriptions", title: "Plans and renewals", icon: Receipt, tone: "sand" },
+  { key: "meetings", title: "Meetings", icon: CalendarDays, tone: "lavender" },
+  { key: "communications", title: "Email management", icon: Mail, tone: "lavender" },
+  { key: "portfolio", title: "Portfolio", icon: Images, tone: "lavender" },
+  { key: "analytics", title: "Website analytics", icon: Globe },
+  { key: "reporting", title: "Studio reporting", icon: Receipt, tone: "sand" },
   { key: "settings", title: "Settings", icon: Settings },
   { key: "audit", title: "Activity log", icon: History },
 ] as const;
@@ -43,12 +48,13 @@ function ConsoleContent() {
   const tab = Route.useSearch().tab ?? "overview";
   const navigate = Route.useNavigate();
   const views = {
-    overview: <LiveFounder key="overview" view="overview" />, leads: <LiveIntake kind="brief" />, organizations: <LiveFounder key="organizations" view="organizations" />, projects: <LiveFounder key="projects" view="projects" />,
+    overview: <LiveFounder key="overview" view="overview" />, leads: <FounderLeads />, organizations: <LiveFounder key="organizations" view="organizations" />, projects: <LiveFounder key="projects" view="projects" />,
+    websites: <FounderWebsites />,
     files: <LiveFounder key="files" view="files" />,
-    design: <FounderRequests key="design" kind="Design" />, support: <LiveFounder key="support" view="support" />,
+    design: <Design founder />, support: <LiveFounder key="support" view="support" />,
     market: <FounderBillingLive key="market" view="market" />, orders: <FounderBillingLive key="orders" view="orders" />, billing: <FounderBillingLive key="billing" view="billing" />, meetings: <Meetings founder />, communications: <ProjectNotifications />,
     subscriptions: <Subscriptions founder />,
-    portfolio: <FounderPublishing key="portfolio" kind="portfolio" />, settings: <FounderSettings />, audit: <LiveFounder key="audit" view="audit" />,
+    portfolio: <StudioOperations view="portfolio" />, analytics: <StudioOperations view="analytics" />, reporting: <StudioOperations view="reporting" />, settings: <StudioOperations view="settings" />, audit: <LiveFounder key="audit" view="audit" />,
   };
   return <CorbelDashboard tabs={tabs} current={tab} onSelect={(next) => void navigate({ search: { tab: next } })}><RetainedViews current={tab} views={views} /></CorbelDashboard>;
 }

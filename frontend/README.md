@@ -1,3 +1,5 @@
+> Current backend and release status: see [development progress](../DEVELOPMENT-PROGRESS.md), [design workflow](DESIGN-WORKFLOW.md), [studio operations](STUDIO-OPERATIONS.md) and [launch runbook](LAUNCH-RUNBOOK.md). Older prototype instructions below are historical; live workspaces and checkout do not use browser-only demo verification.
+
 # Northfield Studio frontend
 
 This local frontend starts from the saved Lovable hero in revision `0f9c173`. It includes the six homepage sections, portfolio and product details, services, pricing, booking, briefs, demo checkout, Client Space and Founder Console.

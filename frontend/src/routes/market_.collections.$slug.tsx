@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { EmptyState, pageMeta } from "@/components/site/Content";
 import { TemplateRevealCards } from "@/components/site/TemplateRevealCards";
 import { PageIntro } from "@/components/site/PageIntro";
-import { useDemoData } from "@/lib/demo-session";
+import { getPublishedMarket } from "@/lib/portfolio";
 import { queryProducts } from "@/lib/mock/adapter";
 import type { ProductCategory } from "@/lib/mock/types";
 
@@ -12,19 +12,19 @@ export const collections = {
 } as const satisfies Record<string, ProductCategory>;
 
 export const Route = createFileRoute("/market_/collections/$slug")({
-  loader: ({ params }) => {
+  staleTime: 0,
+  loader: async ({ params }) => {
     const category = collections[params.slug as keyof typeof collections];
     if (!category || !Object.hasOwn(collections, params.slug)) throw notFound();
-    return category;
+    return { category, catalog: await getPublishedMarket() };
   },
-  head: ({loaderData}) => pageMeta(`${loaderData ?? "Template"} collection`, "Explore a Northfield template collection."),
+  head: ({loaderData}) => pageMeta(`${loaderData?.category ?? "Template"} collection`, "Explore a Northfield template collection."),
   component: Collection,
 });
 
 function Collection() {
-  const category = Route.useLoaderData();
-  const { hiddenProducts } = useDemoData();
-  const products = queryProducts({category}).filter((product) => !hiddenProducts.includes(product.slug));
+  const { category, catalog } = Route.useLoaderData();
+  const products = queryProducts({category}).flatMap(product => { const entry = catalog.find(item => item.slug === product.slug); return entry ? [{ ...product, priceInr: entry.price_paise / 100 }] : []; });
   return <>
     <PageIntro eyebrow="Northfield Market" title={<>{category} <span className="kit-highlight">collection.</span></>}>
       <Link to="/market" search={{}} className="inline-link"><ArrowLeft size={16} aria-hidden /> All template packs</Link>

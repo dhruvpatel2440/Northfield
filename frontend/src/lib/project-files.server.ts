@@ -18,11 +18,14 @@ export async function handleProjectFiles(request: Request) {
     const rpc = founder ? founderClient(request, user, client) : client;
     const call = async (action: string, project: string, file: string | null = null, body: object = {}, key: string | null = null) => {
       const result = await rpc.rpc("project_files", { p_action: action, p_project: project, p_file: file, p_body: body, p_request_key: key, p_founder: founder });
-      if (result.error) throw result.error;
+      if (result.error) {
+        if (typeof result.error === "object" && result.error !== null && "code" in result.error && result.error.code === "23514" && "message" in result.error && String(result.error.message).startsWith("This file belongs to design version history")) return { status: "protected" };
+        throw result.error;
+      }
       // Listing has public metadata, not storage paths.
       return z.object({ status: z.string() }).passthrough().parse(result.data);
     };
-    const fail = (status: string) => reply({ message: ({ denied: "This project file is unavailable for your account.", missing: "This file is no longer available.", quota: "Project file storage is full. Remove unused files or contact the studio.", limited: "Too many uploads. Wait a minute before trying again.", conflict: "This upload changed. Select the file again before retrying.", pending: "The upload has not completed. Please retry the same file." } as Record<string, string>)[status] ?? "Check the file details." }, status === "denied" ? 403 : status === "missing" ? 404 : status === "limited" ? 429 : ["conflict", "quota", "pending"].includes(status) ? 409 : 400);
+    const fail = (status: string) => reply({ message: ({ denied: "This project file is unavailable for your account.", missing: "This file is no longer available.", protected: "This file is part of an approved design history. Upload a new version instead of changing or removing it.", quota: "Project file storage is full. Remove unused files or contact the studio.", limited: "Too many uploads. Wait a minute before trying again.", conflict: "This upload changed. Select the file again before retrying.", pending: "The upload has not completed. Please retry the same file." } as Record<string, string>)[status] ?? "Check the file details." }, status === "denied" ? 403 : status === "missing" ? 404 : status === "limited" ? 429 : ["conflict", "quota", "pending", "protected"].includes(status) ? 409 : 400);
     let service: SupabaseClient | undefined;
     const storage = () => {
       if (!service) {

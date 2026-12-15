@@ -3,7 +3,12 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { InvoiceStatus } from "@/lib/mock/types";
 
-export type NavTab<T extends string> = { key: T; title: string; icon: LucideIcon };
+export type NavTab<T extends string> = {
+  key: T;
+  title: string;
+  icon: LucideIcon;
+  tone?: "lavender" | "sand";
+};
 
 export const billingLabels: Record<InvoiceStatus, string> = {
   pending: "Pending payment",
@@ -20,8 +25,8 @@ export function BillingStatus({ status }: { status: InvoiceStatus }) {
   return <Status tone={{ pending: "neutral", submitted: "warn", verified: "good", rejected: "bad" }[status] as "neutral" | "good" | "warn" | "bad"}>{billingLabels[status]}</Status>;
 }
 
-export function Panel({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
-  return <section className={cn("workspace-panel", className)}><h2 className="font-display text-xl font-medium">{title}</h2><div className="mt-4">{children}</div></section>;
+export function Panel({ title, children, className, accent }: { title: string; children: ReactNode; className?: string; accent?: boolean }) {
+  return <section className={cn("workspace-panel", className)} data-accent={accent}><h2 className="workspace-panel-title font-display text-xl font-medium">{title}</h2><div className="mt-4">{children}</div></section>;
 }
 
 export function Stat({ label, value, detail }: { label: string; value: ReactNode; detail?: string }) {

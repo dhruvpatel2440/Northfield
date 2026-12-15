@@ -8,3 +8,4 @@ dist/
 .northfield/
 
 .playwright-cli/
+/output/playwright/

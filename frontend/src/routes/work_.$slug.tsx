@@ -1,16 +1,14 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { EmptyState, pageMeta } from "@/components/site/Content";
+import { pageMeta } from "@/components/site/Content";
 import { ProjectGallery } from "@/components/site/ProjectGallery";
 import { HeadingReveal } from "@/components/ui/heading-reveal";
-import { projectPreviews } from "@/lib/project-previews";
-import { ConceptTag } from "@/components/site/DemoNote";
-import { useDemoData } from "@/lib/demo-session";
-import { getCaseStudy } from "@/lib/mock/adapter";
+import { getPublishedPortfolio, portfolioPreview } from "@/lib/portfolio";
 
 export const Route = createFileRoute("/work_/$slug")({
-  loader: ({ params }) => {
-    const project = getCaseStudy(params.slug);
+  staleTime: 0,
+  loader: async ({ params }) => {
+    const project = (await getPublishedPortfolio()).find(item => item.slug === params.slug);
     if (!project) throw notFound();
     return project;
   },
@@ -20,26 +18,25 @@ export const Route = createFileRoute("/work_/$slug")({
 
 function CaseStudy() {
   const project = Route.useLoaderData();
-  const { hiddenProjects } = useDemoData();
   return (
     <>
       <article className="container-x section-space case-study">
         <Link to="/work" search={{}} className="inline-link mb-6"><ArrowLeft size={17} aria-hidden /> All work</Link>
-        {hiddenProjects.includes(project.slug) ? <EmptyState title="Project is hidden">This case study is hidden in this browser’s demo catalog.</EmptyState> : (
+        {(
           <>
             <header className="case-study-intro">
               <div>
-                <div className="flex flex-wrap items-center gap-3 pb-4"><ConceptTag /><p className="eyebrow">{project.discipline} · {project.sector}</p></div>
+                <div className="flex flex-wrap items-center gap-3 pb-4"><span className="eyebrow">{project.label}</span><p className="eyebrow">{project.discipline} · {project.sector}</p></div>
                 <h1 className="display-lg kit-heading text-balance"><HeadingReveal key={project.slug} text={project.title} /></h1>
                 <p className="mt-5 max-w-xl text-lg text-muted-foreground">{project.summary}</p>
               </div>
               <dl className="case-study-facts">
                 <div><dt>Discipline</dt><dd>{project.discipline}</dd></div>
                 <div><dt>Sector</dt><dd>{project.sector}</dd></div>
-                <div><dt>Project type</dt><dd>Concept exploration</dd></div>
+                <div><dt>Project type</dt><dd>{project.label}</dd></div>
               </dl>
             </header>
-            <ProjectGallery title={projectPreviews[project.slug]!.title} scenes={projectPreviews[project.slug]!.scenes} />
+            <ProjectGallery title={portfolioPreview(project).title} scenes={portfolioPreview(project).scenes} />
             <div className="case-study-story mt-10 grid gap-8 md:grid-cols-[1fr_2fr]">
               <aside className="case-study-scope"><h2 className="font-display text-xl font-medium">Project scope</h2>
                 <ul className="mt-3 space-y-2 text-muted-foreground">{project.scope.map((item) => <li key={item}>{item}</li>)}</ul>

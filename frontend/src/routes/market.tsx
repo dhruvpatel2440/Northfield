@@ -4,7 +4,7 @@ import { EmptyState, pageMeta, secondaryAction } from "@/components/site/Content
 import { TemplateRevealCards } from "@/components/site/TemplateRevealCards";
 import { PageIntro } from "@/components/site/PageIntro";
 import { HeadingReveal } from "@/components/ui/heading-reveal";
-import { useCatalog } from "@/lib/use-catalog";
+import { getPublishedMarket } from "@/lib/portfolio";
 import { productCategories, queryProducts, type ProductSort } from "@/lib/mock/adapter";
 import type { ProductCategory } from "@/lib/mock/types";
 
@@ -22,14 +22,16 @@ export const Route = createFileRoute("/market")({
     sort: sorting.find(({ value }) => value === sort)?.value,
   }),
   head: () => pageMeta("Northfield Market", "Browse sample Canva template packs for cafés, festivals, weddings and student teams."),
+  loader: () => getPublishedMarket(),
+  staleTime: 0,
   component: Market,
 });
 
 function Market() {
   const { q, category, sort } = Route.useSearch();
   const go = Route.useNavigate();
-  const { catalog } = useCatalog();
-  const products = queryProducts({ q, category, sort }).filter(product => !catalog || catalog.some(item => item.slug === product.slug)).map(product => ({ ...product, priceInr: (catalog?.find(item => item.slug === product.slug)?.price_paise ?? product.priceInr * 100) / 100 }));
+  const catalog = Route.useLoaderData();
+  const products = queryProducts({ q, category, sort }).filter(product => catalog.some(item => item.slug === product.slug)).map(product => ({ ...product, priceInr: (catalog?.find(item => item.slug === product.slug)?.price_paise ?? product.priceInr * 100) / 100 }));
   if (sort === "price-asc" || sort === "price-desc") products.sort((a, b) => sort === "price-asc" ? a.priceInr - b.priceInr : b.priceInr - a.priceInr);
   const update = (patch: Partial<MarketFilters>) => void go({ search: (prior) => ({ ...prior, ...patch }), replace: true });
 

@@ -1,3 +1,4 @@
+import { getPublicSiteConfiguration } from "@/lib/public-site";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -78,7 +79,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  loader: () => getPublicSiteConfiguration(),
+  head: ({ loaderData, matches }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
@@ -90,9 +92,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Websites, graphics and Canva products for cafés, shops, salons, gyms and student organisations." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "robots", content: "noindex, nofollow" },
+      ...(!loaderData?.indexable ? [{ name: "robots", content: "noindex, nofollow" }] : []),
     ],
     links: [
+      ...(loaderData?.indexable && loaderData.origin ? [{ rel: "canonical", href: loaderData.origin + (matches.at(-1)?.pathname ?? "/") }] : []),
       { rel: "preload", href: "/fonts/inter-latin-wght-normal.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
       { rel: "preload", href: "/fonts/space-grotesk-latin-wght-normal.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
       {

@@ -3,34 +3,32 @@ import { ArrowLeft, ArrowRight, Maximize2, X } from "lucide-react";
 import { useRef } from "react";
 import { HeadingReveal } from "@/components/ui/heading-reveal";
 import { ArtCover } from "@/components/site/ArtCover";
-import { EmptyState, pageMeta, primaryAction } from "@/components/site/Content";
+import { pageMeta, primaryAction } from "@/components/site/Content";
 import { addToCart, useDemoData } from "@/lib/demo-session";
 import { formatInr, getProduct } from "@/lib/mock/adapter";
-import { useCatalog } from "@/lib/use-catalog";
+import { getPublishedMarket } from "@/lib/portfolio";
 
 export const Route = createFileRoute("/market_/$slug")({
-  loader: ({ params }) => {
+  staleTime: 0,
+  loader: async ({ params }) => {
     const product = getProduct(params.slug);
-    if (!product) throw notFound();
-    return product;
+    const entry = (await getPublishedMarket()).find(item => item.slug === params.slug);
+    if (!product || !entry) throw notFound();
+    return { product: { ...product, name: entry.title, priceInr: entry.price_paise / 100 }, entry };
   },
-  head: ({ loaderData }) => loaderData ? pageMeta(loaderData.name, loaderData.description) : {},
+  head: ({ loaderData }) => loaderData ? pageMeta(loaderData.product.name, loaderData.product.description) : {},
   component: ProductDetail,
 });
 
 function ProductDetail() {
-  const previewProduct = Route.useLoaderData();
-  const { catalog } = useCatalog();
-  const entry = catalog?.find(item => item.slug === previewProduct.slug);
-  const product = { ...previewProduct, priceInr: entry ? entry.price_paise / 100 : previewProduct.priceInr };
+  const { product, entry } = Route.useLoaderData();
   const demo = useDemoData();
-  const hidden = !!catalog && !entry;
   const inCart = demo.cart.includes(product.slug);
   const preview = useRef<HTMLDialogElement>(null);
   return (
     <article className="container-x section-space product-detail">
       <Link to="/market" search={{}} className="inline-link mb-6"><ArrowLeft size={17} aria-hidden /> All templates</Link>
-      {hidden ? <EmptyState title="Pack unavailable">This pack is not in the current public catalogue.</EmptyState> : (
+      {(
         <div className="product-layout">
           <div className="product-information min-w-0">
             <p className="eyebrow mb-3">{product.category} · Canva templates</p>
@@ -38,7 +36,7 @@ function ProductDetail() {
             <p className="mt-4 text-lg text-muted-foreground">{product.description}</p>
             <p className="mt-5 font-display text-3xl text-primary">{formatInr(product.priceInr)} <span className="text-sm text-muted-foreground">INR · {entry?.sale_enabled ? "available for checkout" : "delivery setup pending"}</span></p>
             <dl className="mt-6 grid gap-4 border-y border-rule py-5 sm:grid-cols-2">
-              {[["Includes", product.count + " editable layouts"], ["Sizes", product.dimensions], ["Canva", product.canva === "Free" ? "Works with Canva Free" : "Some elements require Canva Pro"], ["Sample license", product.license]].map(([label, value]) => (
+              {[["Includes", product.count + " editable layouts"], ["Sizes", product.dimensions], ["Canva", product.canva === "Free" ? "Works with Canva Free" : "Some elements require Canva Pro"], ["Licence version", entry.license_version || "Final licence pending"]].map(([label, value]) => (
                 <div key={label}><dt className="text-sm font-semibold">{label}</dt><dd className="mt-1 text-sm text-muted-foreground">{value}</dd></div>
               ))}
             </dl>

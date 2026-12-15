@@ -1,6 +1,11 @@
+import { ClientAnalytics } from "./StudioOperations";
+import { Design } from "./Design";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { safeWebsiteUrl } from "@/lib/websites-contract";
 import { Link } from "@tanstack/react-router";
-import { Panel, Stat, Status, type NavTab } from "./Workspace";
+import { Panel, Status, type NavTab } from "./Workspace";
+import { WorkspaceOverview } from "./WorkspaceOverview";
+import { RecordPages, WorkspaceBoard } from "./WorkspaceLayout";
 import CorbelDashboard from "@/components/ui/corbel-sales-dashboard";
 import { primaryAction, secondaryAction } from "@/components/site/Content";
 import type { SpaceAction, SpaceData } from "@/lib/space-contract";
@@ -60,7 +65,7 @@ function ActionForm({ input, onSaved }: { input: ActionInput; onSaved: () => voi
 function Projects({ data, refresh }: { data: SpaceData; refresh: () => void }) {
   const role = data.organizations.find(org => org.id === data.organization)?.role;
   if (!data.projects.length) return <Panel title="Your projects"><p>The studio will publish your confirmed scope and milestones here.</p></Panel>;
-  return <div className="grid items-start gap-5 xl:grid-cols-2">{data.projects.map(project => {
+  return <RecordPages items={data.projects} identify={project => project.id} label="projects" render={project => {
     const approved = data.approvals.some(item => item.project_id === project.id && item.revision === project.revision);
     return <Panel key={project.id} title={project.title}>
       <div className="flex flex-wrap gap-3"><Status tone={approved ? "good" : "neutral"}>{approved ? "Revision approved" : project.status.replaceAll("_", " ")}</Status><span className="text-sm">Revision {project.revision}</span></div>
@@ -71,7 +76,8 @@ function Projects({ data, refresh }: { data: SpaceData; refresh: () => void }) {
       <h3 className="mt-5 font-semibold">Milestones</h3>
       <ol className="mt-3 grid gap-3">{data.milestones.filter(item => item.project_id === project.id).map(item => <li key={item.id} className="flex flex-wrap justify-between gap-2 border-b border-rule pb-3"><span>{item.title}</span><span className="text-sm">{item.completed ? "Complete" : date(item.due_date)}</span></li>)}</ol>
       {!data.milestones.some(item => item.project_id === project.id) && <p className="mt-2 text-sm text-muted-foreground">Milestones are being planned.</p>}
-      <h3 className="mt-5 font-semibold">Shared updates</h3>
+      <details className="workspace-disclosure mt-5"><summary>Shared updates and revision history</summary><div className="p-3">
+      <h3 className="font-semibold">Shared updates</h3>
       {data.updates.filter(item => item.project_id === project.id).map(item => <p key={item.id} className="mt-3 whitespace-pre-wrap break-words text-sm">{item.body}<span className="mt-1 block text-xs text-muted-foreground">{item.revision ? `Revision ${item.revision} · ` : ""}{date(item.created_at)}</span></p>)}
       {!data.updates.some(item => item.project_id === project.id) && <p className="mt-2 text-sm text-muted-foreground">The studio has not shared an update yet.</p>}
       <h3 className="mt-5 font-semibold">Feedback history</h3>
@@ -80,20 +86,21 @@ function Projects({ data, refresh }: { data: SpaceData; refresh: () => void }) {
       <h3 className="mt-5 font-semibold">Approval history</h3>
       {!data.approvals.some(item => item.project_id === project.id) && <p className="mt-2 text-sm text-muted-foreground">No approvals recorded yet.</p>}
       {data.approvals.filter(item => item.project_id === project.id).map(item => <p key={item.id} className="mt-2 text-sm">Revision {item.revision} approved{item.revision !== project.revision ? " · Previous revision" : " · Current revision"}<span className="block text-xs text-muted-foreground">{date(item.created_at)}</span></p>)}
+      </div></details>
       {project.status === "review" && <ActionForm key={project.id + "feedback"} input={{ organization: data.organization!, action: "feedback", record: project.id, revision: project.revision }} onSaved={refresh} />}
       {project.status === "review" && role === "owner" && !approved && <ActionForm key={project.id + project.revision + "approve"} input={{ organization: data.organization!, action: "approve", record: project.id, revision: project.revision }} onSaved={refresh} />}
       {project.status === "review" && role !== "owner" && <p className="mt-4 text-sm text-muted-foreground">Your organisation owner can approve this revision.</p>}
       <ProjectFilesDisclosure project={project} onChanged={refresh} />
     </Panel>;
-  })}</div>;
+  }} />;
 }
 
 function Support({ data, refresh }: { data: SpaceData; refresh: () => void }) {
-  return <div className="grid items-start gap-5 xl:grid-cols-2"><Panel title="Contact support"><ActionForm input={{ action: "ticket", organization: data.organization! }} onSaved={refresh} /></Panel>
-    <div className="grid gap-5">{data.tickets.map(ticket => <Panel key={ticket.id} title={ticket.title}><Status>{ticket.status.replaceAll("_", " ")}</Status><p className="mt-3 whitespace-pre-wrap break-words">{ticket.body}</p>
+  return <WorkspaceBoard tools={<Panel title="Contact support" accent><ActionForm input={{ action: "ticket", organization: data.organization! }} onSaved={refresh} /></Panel>}>
+    <RecordPages items={data.tickets} identify={ticket => ticket.id} label="tickets" render={ticket => <Panel title={ticket.title}><Status>{ticket.status.replaceAll("_", " ")}</Status><p className="mt-3 whitespace-pre-wrap break-words">{ticket.body}</p>
       {data.comments.filter(comment => comment.ticket_id === ticket.id).map(comment => <p key={comment.id} className="mt-4 whitespace-pre-wrap break-words border-t border-rule pt-3 text-sm">{comment.body}<span className="block text-xs text-muted-foreground">{date(comment.created_at)}</span></p>)}
       {["open", "in_progress"].includes(ticket.status) && <ActionForm input={{ action: "comment", organization: data.organization!, record: ticket.id }} onSaved={refresh} />}
-    </Panel>)}{!data.tickets.length && <Panel title="Your tickets"><p>No support requests yet.</p></Panel>}</div></div>;
+    </Panel>} />{!data.tickets.length && <Panel title="Your tickets"><p>No support requests yet.</p></Panel>}</WorkspaceBoard>;
 }
 
 function SpacePanel({ tab, data, refresh }: { tab: string; data: SpaceData; refresh: () => void }) {
@@ -111,15 +118,17 @@ function SpacePanel({ tab, data, refresh }: { tab: string; data: SpaceData; refr
       <Link to="/start" search={{}} className={secondaryAction}>Start a project</Link>
     </div>
   </Panel>;
+  if (tab === "analytics" && data.organization) return <ClientAnalytics organization={data.organization} />;
+  if (tab === "design") return <Design organization={data.organization} />;
   if (tab === "projects") return <Projects data={data} refresh={refresh} />;
   if (tab === "files") return <ProjectFileLibrary projects={data.projects} onChanged={refresh} />;
   if (tab === "support") return <Support data={data} refresh={refresh} />;
-  if (tab === "websites") return <div className="grid gap-5 xl:grid-cols-2">{!data.websites.length && <Panel title="Your websites"><p>Your site details will appear once the studio publishes them.</p></Panel>}{data.websites.map(site => <Panel key={site.id} title={site.title}>
+  if (tab === "websites") return <div className="workspace-card-stack">{!data.websites.length && <Panel title="Your websites"><p>Your site details will appear once the studio publishes them.</p></Panel>}<RecordPages label="websites" items={data.websites} identify={site => site.id} render={site => <Panel title={site.title}>
     <dl className="grid gap-3 text-sm"><div><dt>Domain</dt><dd>{site.domain_status}</dd></div><div><dt>Hosting</dt><dd>{site.hosting_status}</dd></div><div><dt>Renewal</dt><dd>{date(site.renewal_date)}</dd></div></dl>
-    <div className="mt-5 flex flex-wrap gap-3">{safeLink(site.live_url) && <a className={primaryAction} href={safeLink(site.live_url)} target="_blank" rel="noopener noreferrer">Open website</a>}{safeLink(site.preview_url) && <a className={secondaryAction} href={safeLink(site.preview_url)} target="_blank" rel="noopener noreferrer">Open preview</a>}</div>
-  </Panel>)}</div>;
-  if (tab === "overview") return <><dl className="grid gap-4 sm:grid-cols-3"><Stat label="Active projects" value={data.projects.filter(item => item.status !== "complete").length} /><Stat label="Awaiting review" value={data.projects.filter(item => item.status === "review" && !data.approvals.some(approval => approval.project_id === item.id && approval.revision === item.revision)).length} /><Stat label="Open support requests" value={data.tickets.filter(item => ["open", "in_progress"].includes(item.status)).length} /></dl><div className="mt-5"><Panel title="Your next step"><p>{data.projects.some(item => item.status === "review") ? "Open Projects to review the latest shared revision." : "The studio will share progress and next steps in your projects."}</p></Panel></div></>;
-  if (tab === "communications") return <Panel title="Shared project updates">{data.updates.map(item => <article key={item.id} className="mb-4 border-b border-rule pb-4"><h3 className="font-semibold">{data.projects.find(project => project.id === item.project_id)?.title}</h3><p className="mt-2 whitespace-pre-wrap break-words">{item.body}</p><p className="mt-2 text-xs text-muted-foreground">{date(item.created_at)}</p></article>)}{!data.updates.length && <p>No shared updates yet. You can contact the studio through Support.</p>}</Panel>;
+    <div className="mt-5 flex flex-wrap gap-3">{safeWebsiteUrl(site.live_url) && <a className={primaryAction} href={safeWebsiteUrl(site.live_url)} target="_blank" rel="noopener noreferrer">Open website</a>}{safeWebsiteUrl(site.preview_url) && <a className={secondaryAction} href={safeWebsiteUrl(site.preview_url)} target="_blank" rel="noopener noreferrer">Open preview</a>}</div>
+  </Panel>} /></div>;
+  if (tab === "overview") return <WorkspaceOverview workspace="client" data={data} />;
+  if (tab === "communications") return <div className="workspace-card-stack"><RecordPages label="project updates" items={data.updates} identify={item => item.id} render={item => <Panel title={data.projects.find(project => project.id === item.project_id)?.title ?? "Shared project update"}><p className="mt-2 whitespace-pre-wrap break-words">{item.body}</p><p className="mt-2 text-xs text-muted-foreground">{date(item.created_at)}</p></Panel>} />{!data.updates.length && <Panel title="Shared project updates"><p>No shared updates yet. You can contact the studio through Support.</p></Panel>}</div>;
   const staged: Record<string, [string, string]> = {
     design: ["Design requests", "Design briefs and revision tracking will appear when the studio activates design services for your account."],
     files: ["Project files", "The studio will enable uploads and downloads after your private file storage is configured."],
@@ -156,9 +165,9 @@ export default function LiveClientSpace<T extends string>({ tabs, current, onSel
   }, [refresh]);
   const active = data?.organizations.find(org => org.id === data.organization);
   return <CorbelDashboard workspace="client" tabs={tabs} current={current} caption={active ? active.name + " · " + active.role : "Client Space"} onSelect={onSelect}>
-    {data && <div className="workspace-panel mb-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><label className="field min-w-0 flex-1">Organisation<select value={data.organization ?? ""} onChange={event => { setData(undefined); setOrganization(event.target.value); }} disabled={!data.organizations.length}>
+    {data && <div className="workspace-panel corbel-scope mb-5"><label className="field min-w-0 flex-1">Organisation<select value={data.organization ?? ""} onChange={event => { setData(undefined); setOrganization(event.target.value); }} disabled={!data.organizations.length}>
       {!data.organizations.length && <option value="">Personal account</option>}{data.organizations.map(org => <option key={org.id} value={org.id}>{org.name} · {org.role}</option>)}
-    </select></label><div className="grid min-w-0 gap-2"><p className="break-all text-sm text-muted-foreground">{data.email}</p><button type="button" className={secondaryAction} onClick={refresh}>Refresh access</button></div></div>}
+    </select></label><p className="min-w-0 break-all text-sm text-muted-foreground">{data.email}</p><button type="button" className={secondaryAction} onClick={refresh}>Refresh access</button></div>}
     {error && <Panel title="Workspace unavailable"><p role="alert">{error}</p><button type="button" className={secondaryAction + " mt-4"} onClick={refresh}>Retry</button></Panel>}
     {data ? <RetainedViews key={data.organization ?? "personal"} current={current} views={Object.fromEntries([...new Set([...tabs.map(tab => tab.key), current])].map(key => [key, <SpacePanel key={key} tab={key} data={data} refresh={refresh} />]))} /> : !error && <Panel title="Your workspace"><p role="status">Loading your workspace…</p></Panel>}
   </CorbelDashboard>;

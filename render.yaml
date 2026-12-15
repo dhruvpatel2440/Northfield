@@ -1,0 +1,59 @@
+# Prepared deployment definition. Creating this file does not deploy or purchase a service.
+# The owner supplies secrets manually and reviews the paid instance before creation.
+services:
+  - type: web
+    name: northfield-studio
+    runtime: node
+    region: singapore
+    plan: starter
+    rootDir: frontend
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    numInstances: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: NORTHFIELD_RUNTIME
+        value: production
+      - key: NORTHFIELD_LOCAL_MFA_SKIP
+        value: "0"
+      - key: NORTHFIELD_LOCAL_INTAKE
+        value: "0"
+      - key: NORTHFIELD_PUBLIC_INDEXING
+        value: "0"
+      - key: NORTHFIELD_NOTIFICATIONS_ENABLED
+        value: "0"
+      - key: NORTHFIELD_SUBSCRIPTIONS_ENABLED
+        value: "0"
+      - key: NORTHFIELD_NOTIFICATION_MODE
+        value: test
+      - key: NORTHFIELD_NOTIFICATION_ALLOWLIST
+        value: dhruvkhirsariya590@gmail.com
+      - key: NORTHFIELD_NOTIFICATION_DAILY_LIMIT
+        value: "10"
+      - key: NORTHFIELD_APP_ORIGIN
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: NORTHFIELD_AUTH_EMAIL_PROVIDER
+        value: brevo
+      - key: NORTHFIELD_OTP_SECRET
+        sync: false
+      - key: NORTHFIELD_RATE_SECRET
+        sync: false
+      - key: BREVO_NOTIFICATION_WEBHOOK_SECRET
+        sync: false

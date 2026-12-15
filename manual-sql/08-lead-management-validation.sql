@@ -1,0 +1,12 @@
+-- READ ONLY; run only after 07 reports a successful commit. No contact emails/notes are returned.
+begin read only;
+select jsonb_build_object(
+ 'tables',(select coalesce(jsonb_agg(jsonb_build_object('name',c.relname,'rls',c.relrowsecurity,'client_select',has_table_privilege('authenticated',c.oid,'select'),'client_insert',has_table_privilege('authenticated',c.oid,'insert'),'client_update',has_table_privilege('authenticated',c.oid,'update')) order by c.relname),'[]') from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='northfield_private' and c.relname in ('leads','lead_operations','lead_history')),
+ 'rpc_grants',(select coalesce(jsonb_agg(jsonb_build_object('name',p.proname,'anon_execute',has_function_privilege('anon',p.oid,'execute'),'authenticated_execute',has_function_privilege('authenticated',p.oid,'execute'),'security_definer',p.prosecdef,'config',p.proconfig)),'[]') from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('lead_workspace','lead_action')),
+ 'trigger_helpers',(select coalesce(jsonb_agg(jsonb_build_object('name',p.proname,'anon_execute',has_function_privilege('anon',p.oid,'execute'),'authenticated_execute',has_function_privilege('authenticated',p.oid,'execute'),'config',p.proconfig)),'[]') from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='northfield_private' and p.proname in ('capture_lead','capture_lead_payment')),
+ 'triggers',(select coalesce(jsonb_agg(jsonb_build_object('name',t.tgname,'enabled',t.tgenabled) order by t.tgname),'[]') from pg_trigger t where not t.tgisinternal and ((t.tgrelid='northfield_private.intake_requests'::regclass and t.tgname='capture_lead') or (t.tgrelid='northfield_private.billing_invoices'::regclass and t.tgname='lead_payment'))),
+ 'briefs_without_metadata',(select count(*) from northfield_private.intake_requests i where i.kind='brief' and not exists(select 1 from northfield_private.leads l where l.id=i.id)),
+ 'nonbrief_leads',(select count(*) from northfield_private.leads l join northfield_private.intake_requests i on i.id=l.id where i.kind<>'brief'),
+ 'local_adapter_enabled',position('lead_workspace' in pg_get_functiondef('public.service_local_founder(uuid,text,jsonb)'::regprocedure))>0 and position('lead_action' in pg_get_functiondef('public.service_local_founder(uuid,text,jsonb)'::regprocedure))>0
+) as northfield_leads_check;
+commit;

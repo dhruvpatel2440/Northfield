@@ -38,8 +38,8 @@ export function ClientProfileForm() {
     } catch { setMessage("Couldn’t save your profile. Your edits are still here."); }
     finally { setPending(false); }
   }
-  return <Panel title="Your profile"><p className="mb-4 text-sm text-muted-foreground">Keep your contact and business details up to date.</p>
+  return <div className="workspace-card-grid"><Panel title="Account details" accent><p className="text-sm">Keep your contact and business details up to date.</p></Panel><Panel title="Your profile">
     {profile && <form onSubmit={save} className="grid gap-4"><ProfileFields profile={profile} /><button className={primaryAction} disabled={pending}>{pending ? "Saving…" : "Save profile"}</button></form>}
     <p role="status" aria-live="polite" className="mt-3 text-sm">{message}</p>
-  </Panel>;
+  </Panel></div>;
 }

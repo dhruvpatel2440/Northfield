@@ -44,6 +44,13 @@ Reminder eligibility is rechecked before dispatch: current verified owner, same 
 - The client could not access founder endpoints or approve payments. No real bank transfer occurred; temporary plan/invoice records were explicitly labelled synthetic. Existing prices, merchant configuration, accounts and existing memberships were unchanged.
 - Brevo confirmed real renewal reminder delivery. The database Cron job completed a scheduled run successfully; the app's protected renewal-check endpoint and direct service RPC also succeeded after the safe-update fix.
 - Client/founder screens and all three reminder email layouts passed overflow checks at 390, 768 and 1440 pixels. Client confirmation remained selected during refresh and workspace tab navigation.
-- Temporary test sessions, organisation membership, care terms, invoices, payment fixtures and notification rows were cleaned up after testing. The installed catalogue and scheduler remain ready for actual founder offers.
+- Cleanup checkpoint: temporary test-session sign-out was recorded, but removal of the temporary organisation, membership, care terms, invoices, payment fixtures and notification rows was not confirmed before interruption. Do not treat cleanup as complete. Follow `../manual-sql/01-handoff-verification.sql` and wait for the owner's result before preparing a narrowly scoped cleanup. The local fixture/session file and browser script also require disposal after the checkpoint is resolved.
 
 Provider references: [Supabase Cron](https://supabase.com/docs/guides/cron), [Cron installation](https://supabase.com/docs/guides/cron/install).
+
+
+## Cleanup confirmation — 15 December 2026
+
+The owner executed the guarded manual cleanup and reported zero remaining fixture organisations, subscriptions and invoices. This resolves the earlier interrupted cleanup checkpoint. Two obsolete local session-bearing QA files were removed; existing users and environment configuration were preserved. Current scheduler configuration/run-history verification remains pending the owner's file 02 result. No further remote mutations were performed by the agent.
+
+The owner subsequently supplied file 02: the lifecycle job is active every five minutes and all five reported runs (09:55–10:15 IST, 15 December 2026) succeeded. Manual database verification and cleanup are complete. This supersedes the pending scheduler sentence above; local runtime/dispatcher availability remains separate.

@@ -7,6 +7,7 @@ import { storeIntake } from "./intake-database.server";
 const BODY_LIMIT = 16_384;
 const localSecret = randomBytes(32).toString("hex");
 const resultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("paused") }),
   z.object({ status: z.literal("accepted"), id: z.uuid() }),
   z.object({ status: z.literal("conflict") }),
   z.object({ status: z.literal("throttled") }),
@@ -83,6 +84,7 @@ export async function handleIntake(request: Request) {
       p_network: ip && isIP(ip) ? fingerprint("network", ip) : null,
     }, local));
     if (result.status === "accepted") return respond(200, { id: result.id, status: kind === "booking" ? "pending" : "received" });
+    if (result.status === "paused") return error(409, "The studio is not accepting new project briefs right now. Your draft is preserved; please contact the studio or try again later.");
     if (result.status === "conflict") return error(409, "This request key has already been used for different details.");
     return error(429, "Too many requests. Please wait and try again.", { "Retry-After": "600" });
   } catch {

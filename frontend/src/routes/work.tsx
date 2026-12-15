@@ -3,9 +3,7 @@ import { EmptyState, pageMeta } from "@/components/site/Content";
 import { PageIntro } from "@/components/site/PageIntro";
 import { HeadingReveal } from "@/components/ui/heading-reveal";
 import ReadingMorphCard from "@/components/ui/reading-morph-card";
-import { projectPreviews } from "@/lib/project-previews";
-import { useDemoData } from "@/lib/demo-session";
-import { listCaseStudies } from "@/lib/mock/adapter";
+import { getPublishedPortfolio, portfolioPreview } from "@/lib/portfolio";
 
 const filters = [{ value: "all", label: "All work" }, { value: "web", label: "Web experiences" }, { value: "design", label: "Graphic design" }] as const;
 type Discipline = "web" | "design";
@@ -16,14 +14,15 @@ export const Route = createFileRoute("/work")({
     discipline: discipline === "web" || discipline === "design" ? discipline : undefined,
   }),
   head: () => pageMeta("Selected work", "Website concepts, café menus, catalogues and graphic design from Northfield Studio."),
+  loader: () => getPublishedPortfolio(),
+  staleTime: 0,
   component: Work,
 });
 
 function Work() {
   const selected = Route.useSearch().discipline;
   const navigate = Route.useNavigate();
-  const { hiddenProjects } = useDemoData();
-  const projects = listCaseStudies(selected && (selected === "web" ? "Web" : "Design")).filter((project) => !hiddenProjects.includes(project.slug));
+  const projects = Route.useLoaderData().filter(project => !selected || project.discipline === (selected === "web" ? "Web" : "Design"));
   const ordered = [...projects].sort((a, b) => Number(b.slug === "monsoon-sound-festival-posters") - Number(a.slug === "monsoon-sound-festival-posters"));
   return (
     <>
@@ -38,7 +37,7 @@ function Work() {
         <p aria-live="polite" className="mb-5 text-sm text-muted-foreground">{projects.length} {projects.length === 1 ? "project" : "projects"}</p>
         <div className="work-morph-collection">
           {ordered.map((project) => {
-            const preview = projectPreviews[project.slug]!;
+            const preview = portfolioPreview(project);
             return <article key={project.slug} className="morph-project-feature" data-work-shape={preview.shape}>
               <div className="morph-project-context">
                 <p className="eyebrow mb-4">{project.discipline} · Concept work</p>

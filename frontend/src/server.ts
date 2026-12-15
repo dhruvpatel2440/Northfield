@@ -1,4 +1,9 @@
+import { discoveryResponse, secureResponse } from "./lib/public-site.server";
+import { handleStudio } from "./lib/studio.server";
+import { handleDesign } from "./lib/design.server";
 import "./lib/error-capture";
+import { handleLeads } from "./lib/leads.server";
+import { handleWebsites } from "./lib/websites.server";
 import { handleSubscriptions, startSubscriptionWorker } from "./lib/subscriptions.server";
 import { handleMeetings } from "./lib/meetings.server";
 
@@ -56,12 +61,13 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
-export default {
+const application = {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       startSubscriptionWorker();
       startProjectNotificationWorker();
       const path = new URL(request.url).pathname;
+      if ((path === "/robots.txt" || path === "/sitemap.xml") && request.method === "GET") return await discoveryResponse(path);
       const configuredOrigin = process.env["NORTHFIELD_APP_ORIGIN"];
       if (request.method === "GET" && ["/login", "/register"].includes(path) && configuredOrigin) {
         const current = new URL(request.url);
@@ -73,6 +79,10 @@ export default {
       }
       if (path === "/api/meetings") return await handleMeetings(request);
       if (path === "/api/subscriptions") return await handleSubscriptions(request);
+      if (path === "/api/websites") return await handleWebsites(request);
+      if (path === "/api/studio" || path === "/api/site-metrics") return await handleStudio(request);
+      if (path === "/api/design") return await handleDesign(request);
+      if (path === "/api/leads") return await handleLeads(request);
       if (path === "/api/space") return await handleSpace(request);
       if (path === "/api/founder") return await handleFounder(request);
       if (path === "/api/project-files") return await handleProjectFiles(request);
@@ -112,5 +122,11 @@ export default {
         headers: { "content-type": "text/html; charset=utf-8" },
       });
     }
+  },
+};
+
+export default {
+  async fetch(request: Request, env: unknown, ctx: unknown) {
+    return secureResponse(request, await application.fetch(request, env, ctx));
   },
 };
