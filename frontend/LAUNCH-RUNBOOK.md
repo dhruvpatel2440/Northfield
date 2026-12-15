@@ -8,6 +8,8 @@ The existing app remains React/TanStack Start/Vite with the Node-server Nitro pr
 
 From `frontend/`, use `npm.cmd ci` only when dependencies need installation. Verification commands are `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run test -- --maxWorkers=2`, then `npm.cmd run build`. The production-shaped output is `.output/server/index.mjs`; `npm.cmd run preview` loads the existing private `.env.local` for loopback use. `npm.cmd start` starts the built Node server using environment injected by the hosting operator. Do not use the local MFA exception on production or public tunnels.
 
+Commit `frontend/package-lock.json` with dependency changes. Both GitHub Actions and the prepared Render build use `npm ci`; Actions also uses this file for its npm cache key. Validate lockfile changes with a clean install, since an existing `node_modules` directory can hide dependency inconsistencies. The historical Bun lockfile is not used by these npm builds.
+
 The GitHub workflow runs install, typecheck, lint, two-worker local tests and build without production secrets or live integrations. PGlite replays feature migrations; Cron/provider behaviour is not simulated as a real hosted service. CI has been prepared in source; a GitHub-hosted run is not claimed until its actual result exists.
 
 ## Environment and indexing
