@@ -1,3 +1,5 @@
+import { RecentActivity } from "@/components/app/FounderActivity";
+import { InboxBell } from "@/components/app/NotificationCenter";
 import { signOut } from "@/components/app/AuthGate";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Bell, Menu, Moon, Sun, X } from "lucide-react";
@@ -7,7 +9,6 @@ import type { NavTab } from "@/components/app/Workspace";
 import { WorkspacePageSize } from "@/components/app/WorkspaceLayout";
 import { useWorkspaceScroll } from "@/components/app/useWorkspaceScroll";
 import { Wordmark } from "@/components/site/Mark";
-import { useDemoData } from "@/lib/demo-session";
 
 /** Northfield adaptation of Code and Chill's Corbel dashboard shell and animation primitives. */
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -96,10 +97,6 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
   const hasActivity = workspace === "founder";
   const [theme, setTheme] = useState<Theme>("light");
   const [tool, setTool] = useState<Tool | null>(null);
-  const [lastSeen, setLastSeen] = useState<string>();
-  const { audit } = useDemoData();
-  const latest = hasActivity ? audit[0]?.id : undefined;
-  const unread = latest !== undefined && latest !== lastSeen;
   const tabsFor = (keys: readonly string[]) => keys.flatMap((key) => tabs.filter((tab) => tab.key === key));
   const primary = tabsFor(config.primary);
   const selected = tabs.find((tab) => tab.key === current);
@@ -141,7 +138,7 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
             <span>{title}</span>
           </button>)}
         </nav>
-        <button type="button" className="corbel-role inline-link" onClick={() => void signOut()}>Sign out <ArrowUpRight size={15} aria-hidden /></button>
+        <div className="flex shrink-0 items-center gap-1">{tabs.some(tab => tab.key === "notifications") && <InboxBell founder={workspace === "founder"} onOpen={() => selectByKey("notifications")} />}<button type="button" className="corbel-role inline-link" onClick={() => void signOut()}>Sign out <ArrowUpRight size={15} aria-hidden /></button></div>
       </header>
       <div className="corbel-layout">
         <nav className="corbel-dock" aria-label={workspace === "founder" ? "Console navigation and tools" : "Client Space navigation and tools"}>
@@ -151,8 +148,8 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
             onClick={() => setTool("menu")} title="All sections"><Menu size={21} aria-hidden /></button>
           {dockLinks(config.dockEnd)}
           {hasActivity && <button type="button" className="corbel-icon" aria-label="Recent activity" aria-haspopup="dialog" aria-expanded={detail}
-            onClick={() => { setLastSeen(latest); setTool("activity"); }} title="Recent activity">
-            <Bell size={20} aria-hidden />{unread && <span className="corbel-notice-dot" aria-hidden />}
+            onClick={() => { setTool("activity"); }} title="Recent activity">
+            <Bell size={20} aria-hidden />
           </button>}
           <button type="button" className="corbel-icon" aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
             onClick={toggleTheme} title={theme === "light" ? "Dark theme" : "Light theme"}>
@@ -171,14 +168,7 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
         </main>
       </div>
       <CorbelSheet open={tool !== null} title={detail ? "Recent activity" : config.sectionsLabel} onClose={() => setTool(null)}>
-        {detail ? <>
-          <ul className="divide-y divide-rule">{audit.slice(0,6).map((entry) => <li key={entry.id} className="py-3">
-            <p className="break-words text-sm font-semibold">{entry.action}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{entry.actor} · {entry.when}</p>
-          </li>)}</ul>
-          {audit.length === 0 && <p className="text-sm text-muted-foreground">No activity recorded yet.</p>}
-          <button type="button" className="inline-link" onClick={() => {setTool(null); selectByKey("audit");}}>View activity log <ArrowUpRight size={16} aria-hidden /></button>
-        </> : <nav aria-label={config.sectionsLabel} className="corbel-section-grid">
+        {detail ? <RecentActivity onView={() => { setTool(null); selectByKey("audit"); }} /> : <nav aria-label={config.sectionsLabel} className="corbel-section-grid">
           {tabs.map(({key,title,icon:Icon}) => <button key={key} type="button" aria-current={current === key ? "page" : undefined}
             onClick={() => { setTool(null); onSelect(key); }}>
             <Icon size={17} aria-hidden /><span>{title}</span>

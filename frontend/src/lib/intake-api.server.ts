@@ -1,3 +1,4 @@
+import { authContext, identity } from "./auth.server";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { z } from "zod";
@@ -7,6 +8,7 @@ import { storeIntake } from "./intake-database.server";
 const BODY_LIMIT = 16_384;
 const localSecret = randomBytes(32).toString("hex");
 const resultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("denied") }),
   z.object({ status: z.literal("paused") }),
   z.object({ status: z.literal("accepted"), id: z.uuid() }),
   z.object({ status: z.literal("conflict") }),
@@ -61,9 +63,15 @@ export async function handleIntake(request: Request) {
     return error(400, "The request could not be read.");
   }
 
+  let user;
+  try { user = await identity(authContext(request)); }
+  catch { return error(503, "Account verification is temporarily unavailable."); }
+  if (!user) return error(401, "Sign in and verify your email before submitting this form.");
   const parsed = intakeSchema.safeParse(json);
   if (!parsed.success) return error(400, "Check the form details and try again.");
-  const { kind, requestKey, payload } = parsed.data;
+  if (parsed.data.accountId !== user.id || !user.email) return error(403, "Your account changed. Refresh the form before submitting.");
+  const { kind, requestKey } = parsed.data;
+  const payload = { ...parsed.data.payload, email: user.email!.trim().toLowerCase() };
   if (kind === "booking") {
     const booking = parsed.data.payload;
     const preferredAt = Date.parse(`${booking.date}T${booking.slot}:00+05:30`);
@@ -77,12 +85,14 @@ export async function handleIntake(request: Request) {
   const fingerprint = (type: string, value: string) => createHmac("sha256", secret).update(`${type}:${value}`).digest("hex");
   try {
     const result = resultSchema.parse(await storeIntake({
+      p_actor: user.id,
       p_request_key: requestKey,
       p_kind: kind,
       p_payload: payload,
-      p_contact: fingerprint("contact", payload.email),
+      p_contact: fingerprint("account", user.id),
       p_network: ip && isIP(ip) ? fingerprint("network", ip) : null,
-    }, local));
+    }));
+    if (result.status === "denied") return error(403, "This request is unavailable for your account.");
     if (result.status === "accepted") return respond(200, { id: result.id, status: kind === "booking" ? "pending" : "received" });
     if (result.status === "paused") return error(409, "The studio is not accepting new project briefs right now. Your draft is preserved; please contact the studio or try again later.");
     if (result.status === "conflict") return error(409, "This request key has already been used for different details.");

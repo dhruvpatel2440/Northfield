@@ -1,11 +1,13 @@
-import { useEffect, useRef } from "react";
+import { WorkspaceScopeContext } from "./WorkspaceLayout";
+import { useContext, useEffect, useRef } from "react";
 
 /** Store only scroll coordinates. Restore again as asynchronous tab content gains height. */
 export function useWorkspaceScroll(workspace: "client" | "founder", tab: string) {
+  const scope = useContext(WorkspaceScopeContext);
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const key = `northfield-tab-scroll:${workspace}:${tab}`;
+    const key = `northfield-tab-scroll:${workspace}:${tab}${scope ? ":" + scope : ""}`;
     let target = 0;
     try {
       const value = Number(localStorage.getItem(key));
@@ -75,7 +77,7 @@ export function useWorkspaceScroll(workspace: "client" | "founder", tab: string)
       window.removeEventListener("pointerdown", userScroll);
       window.removeEventListener("pagehide", save);
     };
-  }, [workspace, tab]);
+  }, [workspace, tab, scope]);
 
   return main;
 }

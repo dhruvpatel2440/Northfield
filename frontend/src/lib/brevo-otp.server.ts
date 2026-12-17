@@ -60,3 +60,29 @@ export async function issueBrevoOtp(input: { email: string; purpose: "signup" | 
   await sendOtpEmail({ apiKey, senderEmail, email: input.email, code: token, purpose: input.purpose, eventId: crypto.randomUUID(), ...(input.profile?.full_name ? { name: input.profile.full_name } : {}) });
   return { email: input.email, purpose: input.purpose, tokenType: registration ? "signup" : "recovery", expiresAt: Date.now() + 600_000 };
 }
+
+export async function issueRecoveryLink(email: string, next: string | null = null) {
+  await consumeOtpLimit(email, "send", secret());
+  const endpoint = process.env["SUPABASE_URL"], key = process.env["SUPABASE_SECRET_KEY"];
+  const apiKey = process.env["BREVO_API_KEY"], sender = process.env["BREVO_SENDER_EMAIL"];
+  const origin = process.env["NORTHFIELD_APP_ORIGIN"];
+  if (!endpoint || !key || !apiKey || !sender || !origin) throw new Error("Recovery is not configured");
+  const admin = createClient(endpoint, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const result = await admin.auth.admin.generateLink({ type: "recovery", email });
+  if (result.error) {
+    if (result.error.status === 404 || result.error.code === "user_not_found") return;
+    throw new Error("Recovery is unavailable");
+  }
+  const link = new URL("/api/auth/callback", origin);
+  link.searchParams.set("token_hash", result.data.properties.hashed_token);
+  link.searchParams.set("type", "recovery");
+  if (next) link.searchParams.set("next", next);
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ sender: { name: "Northfield Studio", email: sender }, to: [{ email }],
+      subject: "Reset your Northfield password", textContent: "Open this single-use link to reset your password. If you did not request this, ignore this email.\n\n" + link.href,
+      tags: ["northfield-auth", "recovery"], headers: { IdempotencyKey: crypto.randomUUID() } }),
+    signal: AbortSignal.timeout(8000), redirect: "error",
+  });
+  if (!response.ok || !(await response.json()).messageId) throw new Error("Recovery delivery unavailable");
+}

@@ -1,3 +1,4 @@
+import { productPresentation, type PublicProduct } from "./template-products";
 import { useSyncExternalStore } from "react";
 import { consoleData, getProduct, space } from "./mock/adapter";
 import type { Invoice, InvoiceStatus, Lead, Message } from "./mock/types";
@@ -145,16 +146,17 @@ export function beginOrder(slug: string) {
   return ref;
 }
 
-export function cartProducts(data: Pick<DemoData, "cart" | "hiddenProducts" | "orders">) {
+export function cartProducts(data: Pick<DemoData, "cart" | "hiddenProducts" | "orders">, catalog?: PublicProduct[]) {
   return data.cart.flatMap((slug) => {
-    const product = getProduct(slug);
-    return product && !data.hiddenProducts.includes(slug) && !data.orders.some((order) => order.slug === slug) ? [product] : [];
+    const product = catalog ? catalog.find(item=>item.slug===slug) : getProduct(slug);
+    const view = catalog && product ? productPresentation(product as PublicProduct) : product;
+    return product && !data.hiddenProducts.includes(slug) && !data.orders.some((order) => order.slug === slug) ? [view as NonNullable<ReturnType<typeof getProduct>>] : [];
   });
 }
 
 export function addToCart(slug: string) {
   change((data) => {
-    if (!getProduct(slug) || data.cart.includes(slug) || data.hiddenProducts.includes(slug) || data.orders.some((order) => order.slug === slug)) return data;
+    if (!/^[a-z0-9-]{2,80}$/.test(slug) || data.cart.includes(slug) || data.hiddenProducts.includes(slug) || data.orders.some((order) => order.slug === slug)) return data;
     return { ...data, cart: [...data.cart, slug] };
   });
 }

@@ -1,5 +1,13 @@
 # Care plans and manual renewals
 
+## Module 06 update — 16 December 2026
+
+The update-pack Module 06 extends the implementation described below with versioned founder plan management, dynamic public/client catalogs, frozen owner self-purchase, recipient-bound private offers, paid-through countdown and server-enforced care capabilities. Existing billing, calendar renewals, reconciliation, cancellation and notification paths remain authoritative. Both feature/grace and duration/transition policies were explicitly approved by the owner.
+
+New paid care requests stop at paid-through; seven-day grace is payment recovery only. Ordinary tools, independent packs, historical invoices and delivered files remain accessible. Historical accepted scope is retained without inventing feature snapshots. A closed agreement can now be replaced by a fresh accepted published purchase or founder offer; one open agreement per organisation remains enforced.
+
+[Complete implementation/validation report](../northfield-updates/MODULE-06-IMPLEMENTATION-REPORT.md). [Approved feature matrix, manual files 25/26, dependencies and expected results](../manual-sql/PLANS-SUBSCRIPTIONS.md). Local acceptance and owner-reported file 26 SQL metadata passed; no repeat SQL or historical backfill is needed. Hosted workflow acceptance remains pending. The older instructions below describe the preserved original flow and are superseded where this update explicitly extends it. Module 07 has not begun.
+
 Implemented from development-prompts/modules/06-billing-and-upi.md and 09-communications-and-meetings.md. Client Space and Founder Console keep their existing themes.
 
 ## Use

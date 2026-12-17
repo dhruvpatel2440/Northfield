@@ -17,7 +17,7 @@ it("lets visitors read only the safe catalog, while billing needs a verified ses
   expect(mocks.rpc).toHaveBeenCalledWith("billing_catalog");
 });
 it("rejects injected prices, cross-origin mutations and oversized bodies before database writes", async () => {
-  const body = { action: "checkout", slugs: ["cafe-collection"], requestKey: crypto.randomUUID() };
+  const body = { action: "checkout", slugs: ["cafe-collection"], expected_prices: {"cafe-collection":29900}, requestKey: crypto.randomUUID() };
   expect((await handleBilling(post({ ...body, amount_paise: 1 }))).status).toBe(400);
   expect((await handleBilling(post(body, "https://attacker.test"))).status).toBe(403);
   expect((await handleBilling(post({ ...body, extra: "x".repeat(21000) }))).status).toBe(413);
@@ -39,11 +39,17 @@ it("keeps delivery responses private and maps reused credits to a conflict", asy
   expect(response.headers.get("cache-control")).toContain("no-store");
   expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   mocks.rpc.mockResolvedValue({ data: { status: "credit_used" }, error: null });
-  expect((await handleBilling(post({ action: "checkout", slugs: ["cafe-collection"], requestKey: crypto.randomUUID() }))).status).toBe(409);
+  expect((await handleBilling(post({ action: "checkout", slugs: ["cafe-collection"], expected_prices: {"cafe-collection":29900}, requestKey: crypto.randomUUID() }))).status).toBe(409);
 });
 it("converts decimal INR exactly and rejects excess precision", () => {
   expect(parseRupees("299.99")).toBe(29999);
   expect(parseRupees("1.01")).toBe(101);
   expect(parseRupees("1.001")).toBeNaN();
   expect(parseRupees("-20")).toBeNaN();
+});
+
+it("denies guest checkout POST before creating any invoice",async()=>{
+ mocks.identity.mockResolvedValue(null);
+ expect((await handleBilling(post({action:"checkout",slugs:["cafe-collection"],expected_prices:{"cafe-collection":29900},requestKey:crypto.randomUUID()}))).status).toBe(401);
+ expect(mocks.rpc).not.toHaveBeenCalled();
 });

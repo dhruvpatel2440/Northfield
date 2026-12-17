@@ -6,13 +6,15 @@ const pageSizes = [1, 2, 4, 8, 12] as const;
 type PageSize = (typeof pageSizes)[number];
 type Workspace = "client" | "founder";
 const PageSizeContext = createContext<{ workspace: Workspace; size: PageSize | undefined; setSize: (size: PageSize) => void } | null>(null);
+export const WorkspaceScopeContext = createContext<string | null>(null);
 export const WorkspaceTabContext = createContext<string | null>(null);
 
 /** Persist only an explicitly selected list control, scoped to its workspace and tab. */
 export function useListPreference<T extends string | boolean>(name: string, initial: T): [T, (value: T) => void] {
   const workspace = useContext(PageSizeContext)?.workspace;
   const tab = useContext(WorkspaceTabContext);
-  const key = workspace && tab ? `northfield-list-filter:${workspace}:${tab}:${name}` : null;
+  const scope = useContext(WorkspaceScopeContext);
+  const key = workspace && tab ? `northfield-list-filter:${workspace}:${tab}:${scope ? scope + ":" : ""}${name}` : null;
   function read(): T {
     if (!key || typeof window === "undefined") return initial;
     try {
@@ -56,10 +58,13 @@ export function WorkspacePageSize({ workspace, children }: { workspace: Workspac
 export function WorkspaceBoard({
   tools,
   children,
+  notebook = false,
 }: {
   tools: ReactNode;
   children: ReactNode;
+  notebook?: boolean;
 }) {
+  if (notebook) return <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"><div className="workspace-card-stack">{tools}</div><div className="workspace-card-stack">{children}</div></div>;
   return (
     <div className="workspace-card-stack">
       <div className="workspace-controls">{tools}</div>
@@ -92,7 +97,8 @@ export function RecordPages<T>({
 }) {
   const preference = useContext(PageSizeContext);
   const tab = useContext(WorkspaceTabContext);
-  const storageKey = preference && tab ? `northfield-list-position:${preference.workspace}:${tab}:${listKey}` : null;
+  const scope = useContext(WorkspaceScopeContext);
+  const storageKey = preference && tab ? `northfield-list-position:${preference.workspace}:${tab}:${scope ? scope + ":" : ""}${listKey}` : null;
   const [localSize, setLocalSize] = useState(defaultSize);
   const size = preference?.size ?? localSize;
   const [location, setLocation] = useState({ filterKey, offset: 0, loadedKey: null as string | null });

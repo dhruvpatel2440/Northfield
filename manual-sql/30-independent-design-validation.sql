@@ -1,0 +1,25 @@
+-- Read-only metadata/integrity. No private briefs, customer details or file keys.
+select jsonb_build_object(
+ 'project_kind_column',exists(select 1 from information_schema.columns where table_schema='public' and table_name='space_projects' and column_name='project_kind'),
+ 'request_mode_column',exists(select 1 from information_schema.columns where table_schema='northfield_private' and table_name='design_requests' and column_name='request_mode'),
+ 'brief_constraint',(select pg_get_constraintdef(oid) from pg_constraint where conrelid='northfield_private.design_requests'::regclass and conname='design_requests_brief_check'),
+ 'standalone_unique_index',exists(select 1 from pg_indexes where schemaname='northfield_private' and indexname='design_standalone_project_unique' and indexdef like 'CREATE UNIQUE INDEX%'),
+ 'project_scope_fk',exists(select 1 from pg_constraint where conrelid='northfield_private.design_requests'::regclass and confrelid='public.space_projects'::regclass and contype='f' and array_length(conkey,1)=2),
+ 'private_tables_rls',(select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='northfield_private' and c.relname in ('design_requests','design_history','design_operations') and c.relrowsecurity),
+ 'direct_private_access',(select count(*) from (values('design_requests'),('design_history'),('design_operations')) t(name) where has_table_privilege('authenticated','northfield_private.'||name,'select,insert,update,delete')),
+ 'anonymous_action',has_function_privilege('anon','public.design_action(text,uuid,jsonb,uuid,boolean)','execute'),
+ 'authenticated_action',has_function_privilege('authenticated','public.design_action(text,uuid,jsonb,uuid,boolean)','execute'),
+ 'anonymous_workspace',has_function_privilege('anon','public.design_workspace(uuid,boolean)','execute'),
+ 'authenticated_workspace',has_function_privilege('authenticated','public.design_workspace(uuid,boolean)','execute'),
+ 'preserved_boundary_execution',(select count(*) from pg_roles r cross join (values('northfield_private.module08_design_action(text,uuid,jsonb,uuid,boolean)'),('northfield_private.module08_design_workspace(uuid,boolean)')) f(signature) where r.rolname in ('anon','authenticated','service_role') and has_function_privilege(r.rolname,f.signature,'execute')),
+ 'cross_org_requests',(select count(*) from northfield_private.design_requests d join public.space_projects p on p.id=d.project_id where d.organization_id<>p.organization_id),
+ 'invalid_standalone_projects',(select count(*) from northfield_private.design_requests d join public.space_projects p on p.id=d.project_id where d.request_mode='standalone' and p.project_kind<>'design'),
+ 'orphan_design_projects',(select count(*) from public.space_projects p where p.project_kind='design' and not exists(select 1 from northfield_private.design_requests d where d.project_id=p.id and d.request_mode='standalone')),
+ 'invalid_briefs',(select count(*) from northfield_private.design_requests where length(brief) not between 20 and 100000 or length(btrim(brief))<20),
+ 'legacy_requests',(select count(*) from northfield_private.design_requests where request_mode='existing'),
+ 'standalone_requests',(select count(*) from northfield_private.design_requests where request_mode='standalone'),
+ 'file_history_trigger',(select tgenabled from pg_trigger where tgname='preserve_design_file' and tgrelid='northfield_private.project_files'::regclass),
+ 'notification_kinds',(select count(*) from (values('design_client'),('design_founder')) k(name) where position(k.name in pg_get_constraintdef((select oid from pg_constraint where conrelid='northfield_private.notification_events'::regclass and conname='notification_events_kind_check')))>0),
+ 'local_adapter',position('design_action' in pg_get_functiondef('public.service_local_founder(uuid,text,jsonb)'::regprocedure))>0,
+ 'functions',(select jsonb_agg(jsonb_build_object('name',p.proname,'security_definer',p.prosecdef,'configuration',p.proconfig) order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('design_action','design_workspace'))
+) northfield_independent_design_check;

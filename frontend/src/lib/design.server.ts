@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { authContext, identity } from "./auth.server";
 import { founderClient } from "./local-founder.server";
-import { designAction } from "./design-contract";
+import { designAction, DESIGN_REQUEST_BYTES } from "./design-contract";
 
 export async function handleDesign(request: Request) {
   const fallback = { "Cache-Control": "private, no-store", Vary: "Cookie" };
@@ -20,8 +20,6 @@ export async function handleDesign(request: Request) {
       : context.client;
     if (request.method === "GET") {
       const org = url.searchParams.get("organization");
-      if (!founder && !org)
-        return reply({ message: "Choose an organisation." }, 400);
       if (org) z.uuid().parse(org);
       const { data, error } = await client.rpc("design_workspace", {
         p_org: org,
@@ -58,21 +56,44 @@ export async function handleDesign(request: Request) {
         const part = await reader.read();
         if (part.done) break;
         size += part.value.byteLength;
-        if (size > 24000)
-          return reply({ message: "Request details are too long." }, 413);
+        if (size > DESIGN_REQUEST_BYTES)
+          return reply(
+            {
+              message:
+                "Request exceeds the 1,250,000-byte technical limit. Your draft is preserved; shorten it or attach a supporting document.",
+            },
+            413,
+          );
         parts.push(part.value);
       }
     } finally {
       await reader.cancel();
       reader.releaseLock();
     }
-    const parsed = designAction.parse(
-      JSON.parse(await new Blob(parts as BlobPart[]).text()),
-    );
+    const raw: unknown = JSON.parse(await new Blob(parts as BlobPart[]).text());
+    if (
+      (typeof raw !== "object" ||
+        raw === null ||
+        Reflect.get(raw, "action") !== "request") &&
+      size > 24000
+    )
+      return reply(
+        {
+          message:
+            "These action details exceed the 24,000-byte technical limit. Your draft is preserved.",
+        },
+        413,
+      );
+    const parsed = designAction.parse(raw);
     const { action, organization, requestKey, ...body } = parsed;
+    if (founder && !organization)
+      return reply(
+        { message: "Choose the client organisation for this action." },
+        400,
+      );
     const { data, error } = await client.rpc("design_action", {
       p_action: action,
-      p_org: organization,
+      p_org: organization ?? null,
       p_body: body,
       p_request_key: requestKey,
       p_founder: founder,

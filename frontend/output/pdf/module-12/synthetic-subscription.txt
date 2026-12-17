@@ -1,0 +1,67 @@
+northfield
+STUDIO / SYSTEM DOCUMENT
+SYNTHETIC TEST - NOT A REAL TRANSACTION
+Subscription Confirmation
+Document: NF-00000002-CARE-v1
+Invoice: NF-00000002
+Issued: 17 Dec 2026, 14:11 IST
+Status: Paid term confirmed
+From
+Northfield Studio
+Payee: Dhruv Khirsariya
+Billed to
+Name: SYNTHETIC TEST Élodie Иванова ધ્રુવ
+Business: Synthetic test studio
+Email: buyer@example.com
+Phone: +919999999999
+City: Surat
+Invoice items
+DESCRIPTION / FROZEN TERMS
+AMOUNT (INR)
+Starter · monthly care
+INR 499.00
+Manual renewal only; no automatic debit. Renewal invoice and reminder 7 days before
+paid-through date, with further reminders 3 days before and when due. Seven-day
+grace period. Early renewals extend the paid-through date; payments within grace
+maintain continuity; later renewals start on approval. Monthly/yearly periods preserve
+the billing day where possible in India time. Cancellation takes effect at the
+paid-through date. Website setup is quoted separately. Plan expiry does not
+automatically take a website offline. Refunds require independent reconciliation and do
+not automatically alter a paid care term.
+Amounts
+Invoice total: INR 499.00
+Verified payment: INR 499.00
+Remaining after verified payment: INR 0.00
+Northfield Studio / SYNTHETIC TEST
+Page 1 of 2
+
+northfield
+STUDIO / SYSTEM DOCUMENT
+Verified payment
+Bank credit date: 17 Dec 2026
+Verified: 17 Dec 2026, 14:11 IST
+Masked bank reference: ****T003
+Confirmed care term
+Plan: Starter
+Starts: 17 Dec 2026, 14:11 IST
+Paid through: 17 Jan 2027, 14:11 IST
+Policy: care-v1
+This confirmation records this paid term. Current remaining days and access appear in your workspace.
+Accepted care terms
+Manual renewal only; no automatic debit. Renewal invoice and reminder 7 days before paid-through date,
+with further reminders 3 days before and when due. Seven-day grace period. Early renewals extend the
+paid-through date; payments within grace maintain continuity; later renewals start on approval.
+Monthly/yearly periods preserve the billing day where possible in India time. Cancellation takes effect at
+the paid-through date. Website setup is quoted separately. Plan expiry does not automatically take a
+website offline. Refunds require independent reconciliation and do not automatically alter a paid care term.
+- One website page
+- Contact or WhatsApp link
+- Basic maintenance
+- One minor update per month
+Document notes
+Generated from retained Northfield records. This document is not a tax invoice. Legal and tax compliance approval is
+pending; no GST or legal address is asserted.
+Renderer northfield-v1. Original issue amounts and terms remain fixed; consult the workspace for current payment,
+refund and access status.
+Northfield Studio / SYNTHETIC TEST
+Page 2 of 2

@@ -1,19 +1,21 @@
+import { recordAuthActivity } from "../lib/auth-activity.server";
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(), assurance: vi.fn(), rpc: vi.fn(),
-  eq: vi.fn(), signIn: vi.fn(), exchange: vi.fn(), signup: vi.fn(), update: vi.fn(), recover: vi.fn(), resend: vi.fn(),
+  verifyOtp: vi.fn(), signOut: vi.fn(), eq: vi.fn(), signIn: vi.fn(), exchange: vi.fn(), signup: vi.fn(), update: vi.fn(), recover: vi.fn(), resend: vi.fn(),
   factors: vi.fn(), enroll: vi.fn(), unenroll: vi.fn(), verifyMfa: vi.fn(),
 }));
-vi.mock("@supabase/ssr", () => ({
-  parseCookieHeader: () => [],
-  serializeCookieHeader: () => "",
+vi.mock("@supabase/ssr", async importOriginal => ({
+  ...await importOriginal<typeof import("@supabase/ssr")>(),
   createServerClient: () => ({
-    auth: { getUser: mocks.getUser, mfa: { getAuthenticatorAssuranceLevel: mocks.assurance, listFactors: mocks.factors, enroll: mocks.enroll, unenroll: mocks.unenroll, challengeAndVerify: mocks.verifyMfa }, signInWithPassword: mocks.signIn, exchangeCodeForSession: mocks.exchange, signUp: mocks.signup, updateUser: mocks.update, resetPasswordForEmail: mocks.recover, resend: mocks.resend },
+    auth: { verifyOtp: mocks.verifyOtp, signOut: mocks.signOut, getUser: mocks.getUser, mfa: { getAuthenticatorAssuranceLevel: mocks.assurance, listFactors: mocks.factors, enroll: mocks.enroll, unenroll: mocks.unenroll, challengeAndVerify: mocks.verifyMfa }, signInWithPassword: mocks.signIn, exchangeCodeForSession: mocks.exchange, signUp: mocks.signup, updateUser: mocks.update, resetPasswordForEmail: mocks.recover, resend: mocks.resend },
     from: () => ({ select: () => ({ eq: mocks.eq }) }),
     rpc: mocks.rpc,
   }),
 }));
+import { recoveryCookie } from "../lib/recovery.server";
+vi.mock("../lib/auth-activity.server", () => ({ recordAuthActivity: vi.fn().mockResolvedValue("saved") }));
 import { handleAuth } from "../lib/auth.server";
 const request = (path: string, init?: RequestInit) => new Request("https://northfield.test/api/auth/" + path, init);
 beforeEach(() => {
@@ -21,6 +23,7 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "test-key");
   vi.stubEnv("NORTHFIELD_APP_ORIGIN", "https://northfield.test");
   vi.clearAllMocks();
+  vi.stubEnv("NORTHFIELD_OTP_SECRET", "x".repeat(48));
   mocks.getUser.mockResolvedValue({ data: { user: { id: "user", email: "test@example.com", email_confirmed_at: "2026-01-01" } }, error: null });
   mocks.eq.mockResolvedValue({ data: [], error: null });
   mocks.assurance.mockResolvedValue({ data: { currentLevel: "aal1" }, error: null });
@@ -55,14 +58,64 @@ describe("account boundaries", () => {
   });
   it("persists registration profile fields in the Auth signup and requests a safe callback", async () => {
     mocks.signup.mockResolvedValue({ data: { session: null }, error: null });
-    const response = await handleAuth(post("signup", { email: " CLIENT@example.com ", password: "Long test password 123", consent: true, profile: { full_name: "Client Name", business_name: "Client Studio", phone: "+91 9876543210", city: "Surat" } }));
+    const response = await handleAuth(post("signup", { email: " CLIENT@example.com ", password: "Long test password 123", confirmPassword: "Long test password 123", consent: true, profile: { full_name: "Client Name", business_name: "Client Studio", phone: "+91 9876543210", city: "Surat" } }));
     expect(response.status).toBe(200);
     expect(mocks.signup).toHaveBeenCalledWith(expect.objectContaining({ email: "client@example.com", options: { emailRedirectTo: "https://northfield.test/api/auth/callback", data: expect.objectContaining({ full_name: "Client Name", business_name: "Client Studio", city: "Surat" }) } }));
   });
   it("rejects registration with no client name or consent", async () => {
-    const response = await handleAuth(post("signup", { email: "client@example.com", password: "Long test password 123", profile: { full_name: "" }, consent: false }));
+    const response = await handleAuth(post("signup", { email: "client@example.com", password: "Long test password 123", confirmPassword: "Long test password 123", profile: { full_name: "" }, consent: false }));
     expect(response.status).toBe(400);
     expect(mocks.signup).not.toHaveBeenCalled();
+  });
+  it("rejects missing business, phone and password confirmation through direct signup", async () => {
+    const base = { email: "client@example.com", password: "Long test password 123", confirmPassword: "Long test password 123", consent: true, profile: { full_name: "Client", business_name: "Studio", phone: "+919876543210" } };
+    for (const profile of [{ ...base.profile, business_name: " " }, { ...base.profile, phone: "" }]) {
+      expect((await handleAuth(post("signup", { ...base, profile }))).status).toBe(400);
+    }
+    expect((await handleAuth(post("signup", { ...base, confirmPassword: "wrong" }))).status).toBe(400);
+    expect(mocks.signup).not.toHaveBeenCalled();
+  });
+  it("denies password mutation from ordinary sessions", async () => {
+    expect((await handleAuth(post("password", { password: "Long test password 123", confirmPassword: "Long test password 123" }))).status).toBe(403);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+  it("consumes a valid recovery context before changing the password and globally signs out", async () => {
+    const headers = new Headers();
+    recoveryCookie(post("password", {}), headers, "user");
+    const req = post("password", { password: "Long test password 123", confirmPassword: "Long test password 123" });
+    req.headers.set("cookie", headers.get("set-cookie")!.split(";")[0]!);
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    mocks.update.mockResolvedValue({ error: null });
+    mocks.signOut.mockResolvedValue({ error: null });
+    expect((await handleAuth(req)).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("consume_recovery", { p_nonce: expect.any(String) });
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: "global" });
+  });
+  it("rejects expired or forged recovery token hashes through the provider", async () => {
+    mocks.verifyOtp.mockResolvedValue({ data: {}, error: { message: "expired" } });
+    const response = await handleAuth(request("callback?type=recovery&token_hash=" + "a".repeat(64)));
+    expect(response.headers.get("location")).toBe("/login?verification=failed");
+    expect(response.headers.get("set-cookie") ?? "").not.toContain("northfield-recovery");
+  });
+  it("rejects wrong or expired signup OTP without onboarding", async () => {
+    mocks.verifyOtp.mockResolvedValue({ error: { message: "expired" } });
+    expect((await handleAuth(post("verify", { email: "client@example.com", token: "123456", type: "signup" }))).status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("routes verified signup through trusted onboarding and an allowed destination", async () => {
+    mocks.verifyOtp.mockResolvedValue({ error: null });
+    mocks.getUser.mockResolvedValue({ data: { user: { id: "user", email_confirmed_at: "2026-01-01", user_metadata: { full_name: "Client", business_name: "Studio", phone: "+919876543210" } } }, error: null });
+    mocks.rpc.mockResolvedValue({ data: { status: "ready", organization: "trusted" }, error: null });
+    const req = post("verify?next=%2Fbook", { email: "client@example.com", token: "123456", type: "signup" });
+    expect(await (await handleAuth(req)).json()).toEqual({ destination: "/book" });
+    expect(mocks.rpc).toHaveBeenCalledWith("account_workspace");
+  });
+  it("preserves a validated workspace action after OTP verification",async()=>{
+    mocks.verifyOtp.mockResolvedValue({error:null});
+    mocks.getUser.mockResolvedValue({data:{user:{id:"user",email_confirmed_at:"2026-01-01",user_metadata:{full_name:"Client",business_name:"Studio",phone:"+919876543210"}}},error:null});
+    mocks.rpc.mockResolvedValue({data:{status:"ready",organization:"trusted"},error:null});
+    const destination="/space?tab=projects&action=brief&service=web&plan=growth";
+    expect(await (await handleAuth(post("verify?next="+encodeURIComponent(destination),{email:"client@example.com",token:"123456",type:"signup"}))).json()).toEqual({destination});
   });
   it("rejects role fields in editable profile data", async () => {
     const response = await handleAuth(post("profile", { full_name: "Client Name", founder: true }));
@@ -76,9 +129,9 @@ describe("account boundaries", () => {
   });
   it("updates only the authenticated user's profile fields", async () => {
     mocks.update.mockResolvedValue({ data: { user: { user_metadata: { full_name: "Updated Name", city: "Surat" } } }, error: null });
-    const response = await handleAuth(post("profile", { full_name: "Updated Name", city: "Surat" }));
+    const response = await handleAuth(post("profile", { full_name: "Updated Name", business_name: "Studio", phone: "+91 9876543210", city: "Surat" }));
     expect(response.status).toBe(200);
-    expect(mocks.update).toHaveBeenCalledWith({ data: { full_name: "Updated Name", business_name: "", phone: "", city: "Surat" } });
+    expect(mocks.update).toHaveBeenCalledWith({ data: { full_name: "Updated Name", business_name: "Studio", phone: "+919876543210", city: "Surat" } });
   });
   it("rejects a missing callback code without redirecting to user supplied destinations", async () => {
     const response = await handleAuth(request("callback?next=https://attacker.test"));
@@ -128,4 +181,14 @@ describe("account boundaries", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("founder_intake", {});
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
+});
+
+it("records redacted login endpoint outcomes and keeps auth successful if logging fails",async()=>{
+ const id=crypto.randomUUID();mocks.getUser.mockResolvedValue({data:{user:{id,email:'private@example.invalid',email_confirmed_at:'2026-01-01'}},error:null});mocks.eq.mockResolvedValue({data:[],error:null});mocks.rpc.mockResolvedValue({data:{status:'ready'},error:null});mocks.signIn.mockResolvedValue({data:{},error:null});
+ const input=()=>request('login',{method:'POST',headers:{origin:'https://northfield.test','Content-Type':'application/json'},body:JSON.stringify({email:'private@example.invalid',password:'PRIVATE-PASSWORD-12345'})});
+ const response=await handleAuth(input());expect(response.status).toBe(200);expect(recordAuthActivity).toHaveBeenCalledWith({action:'login',result:'accepted',actor:id,correlation:expect.any(String)});expect(JSON.stringify(vi.mocked(recordAuthActivity).mock.calls)).not.toMatch(/PRIVATE-PASSWORD|private@example/);
+ vi.mocked(recordAuthActivity).mockRejectedValueOnce(new Error('audit outage'));const success=await handleAuth(input());expect(success.status).toBe(200);expect(success.headers.get('X-Northfield-Activity')).toBe('unavailable');
+});
+it("redacts identities from rejected login outcomes",async()=>{
+ mocks.signIn.mockResolvedValue({data:{},error:{status:400,code:'invalid_credentials'}});await handleAuth(request('login',{method:'POST',headers:{origin:'https://northfield.test','Content-Type':'application/json'},body:JSON.stringify({email:'private@example.invalid',password:'PRIVATE-INVALID-PASSWORD'})}));expect(recordAuthActivity).toHaveBeenCalledWith(expect.objectContaining({action:'login',result:'rejected',actor:null}));
 });

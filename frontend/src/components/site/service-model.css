@@ -1,0 +1,89 @@
+.service-model { position:relative; width:100%; aspect-ratio:1.15; margin:0; container-type:inline-size; isolation:isolate; overflow:hidden; border-radius:2rem }
+.model-stage { position:absolute; inset:0; perspective:1000px; display:grid; place-items:center }
+.model-stage::before { content:""; position:absolute; width:69%; height:17%; bottom:9%; border-radius:50%; background:#29433235; filter:blur(3cqw); transform:rotate(-6deg) }
+.studio-laptop { position:relative; width:64%; aspect-ratio:1.54; transform-style:preserve-3d; transform:translateY(-12%) rotateX(-10deg) rotateY(-23deg) rotateZ(-5deg); transition:transform .65s ease }
+.studio-screen { position:absolute; inset:0; padding:1.5% 1.5% 3.8%; border-radius:1.8cqw; background:linear-gradient(130deg,#edf2ed,#697976 46%,#cbd7ce); box-shadow: .5cqw .4cqw 0 #70827c }
+.studio-page { position:relative; height:100%; border:.65cqw solid #23332d; border-radius:1.2cqw; overflow:hidden; background:#e8ecd2; color:#193f32; padding:4%; line-height:.87 }
+.studio-page small { font:bold 2cqw/1 sans-serif; letter-spacing:-.08em }
+.studio-page strong { position:absolute; left:6%; bottom:13%; font:normal 8cqw/.78 Georgia,serif; letter-spacing:-.075em }
+.studio-leaves { position:absolute; right:-12%; top:6%; width:59%; height:94%; transform:rotate(-20deg); background:repeating-radial-gradient(ellipse at 0% 100%,#476742 0 4%,#a8bd74 5% 8%,#203f31 9% 11%); border-radius:100% 0 90% 0 }
+.studio-deck { position:absolute; top:100%; width:100%; height:88%; transform-origin:top; transform:rotateX(73deg); padding:4% 7%; border-radius:0 0 2cqw 2cqw; background:linear-gradient(115deg,#a6b6b1,#eef3e9 48%,#92a19a); box-shadow:0 1.4cqw 0 #72817b }
+.studio-keys { height:58%; border-radius:.6cqw; background:repeating-linear-gradient(0deg,transparent 0 17%,#aebbb4 18% 21%),repeating-linear-gradient(90deg,#324039 0 5.7%,#b4c0b9 6% 7%) }
+.studio-trackpad { width:36%; height:32%; border:1px solid #87968e; border-radius:.6cqw; margin:2% auto }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .service-model:hover .studio-laptop { transform:translateY(-12%) rotateX(-5deg) rotateY(-11deg) rotateZ(-3deg) }
+}
+.portfolio-prints { position:absolute; inset:0; transform-style:preserve-3d }
+.portfolio-print { position:absolute; width:34%; padding:1.05%; background:#faf3e2; border-radius:.7cqw; box-shadow:0 .3cqw .2cqw #acaa92,0 2.5cqw 4cqw #081a1855; transform:translateZ(var(--z)) rotate(var(--angle)); transition:transform .5s ease }
+.portfolio-print img { display:block; width:100%; height:auto }
+.print-navratri { left:8%; top:15%; --angle:-14deg; --z:1px }
+.print-follow-us { right:8%; top:9%; --angle:13deg; --z:2px }
+.print-diwali { width:31%; left:35%; top:28%; --angle:-5deg; --z:12px }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .model-design:hover .portfolio-print { transform:translateZ(var(--z)) translateY(-1cqw) rotate(calc(var(--angle) * 1.13)) }
+}
+.kit-split.design-reel-hero {
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(.75rem, 2vw, 1.5rem);
+  text-align: center;
+}
+
+.design-reel-art {
+  position: relative;
+  width: min(100%, 64rem);
+  margin-inline: auto;
+}
+
+.design-print-reel {
+  width: 100%;
+  height: clamp(12rem, 34vw, 22rem);
+}
+
+.design-print-reel > .model-design {
+  position: absolute;
+  inset: 0;
+  width: min(100%, 27rem);
+  height: 100%;
+  margin-inline: auto;
+}
+
+.design-print-reel[data-ready="true"] > .model-design {
+  display: none;
+}
+
+.design-print-reel [data-reel-tile] img {
+  object-fit: contain;
+  background: #faf3e2;
+}
+
+.design-hero-details > p {
+  margin: 0 auto;
+}
+
+.design-hero-details > div {
+  justify-content: center;
+}
+
+.design-reel-toggle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #b9c7b6;
+  border-radius: 50%;
+  background: #fffdf7;
+  color: #24372d;
+}
+
+.design-reel-hero[data-reel-paused="true"] [data-reel-tile] {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design-reel-toggle {
+    display: none;
+  }
+}

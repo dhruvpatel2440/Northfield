@@ -1,0 +1,37 @@
+[
+  {
+    "family": "Sans",
+    "sha256": "2f8286c7d7df1ccd3d79bec07dbb24e5e3affde9a8b7ac8acd27c7ab10b4ed5f",
+    "bytes": 66340,
+    "source": "public/fonts/inter-latin-wght-normal.woff2",
+    "license": "public/fonts/Inter-OFL.txt"
+  },
+  {
+    "family": "Display",
+    "sha256": "bedc13a01bc78578be35d76548d232dd825476385572c9b04a76a37d28393740",
+    "bytes": 31760,
+    "source": "public/fonts/space-grotesk-latin-wght-normal.woff2",
+    "license": "public/fonts/Space-Grotesk-OFL.txt"
+  },
+  {
+    "family": "Unicode",
+    "sha256": "51056fa954916832f170383dd7f06a2beaf99af01acbdb07fba9ac1cd6d9b2af",
+    "bytes": 646060,
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth,wght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/OFL.txt"
+  },
+  {
+    "family": "Hindi",
+    "sha256": "eefd2ea2fe14f3f61346b7a0d037cd37792b83511219a952b6effec994fef026",
+    "bytes": 218052,
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansdevanagari/NotoSansDevanagari%5Bwdth,wght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansdevanagari/OFL.txt"
+  },
+  {
+    "family": "Gujarati",
+    "sha256": "e9ba310c467744a2f23aaaf5979a983e15b43b46d8d85ba3374c516655e8c889",
+    "bytes": 178888,
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansgujarati/NotoSansGujarati%5Bwdth,wght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansgujarati/OFL.txt"
+  }
+]

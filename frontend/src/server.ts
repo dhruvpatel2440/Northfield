@@ -1,3 +1,6 @@
+import { handleDocuments } from "./lib/documents.server";
+import { handleActivity } from "./lib/activity.server";
+import { safeAuthDestination } from "./lib/auth-destination";
 import { discoveryResponse, secureResponse } from "./lib/public-site.server";
 import { handleStudio } from "./lib/studio.server";
 import { handleDesign } from "./lib/design.server";
@@ -15,6 +18,7 @@ import { handleSpace } from "./lib/space.server";
 import { handleFounder } from "./lib/founder.server";
 import { handleBilling } from "./lib/billing.server";
 import { handleProjectFiles } from "./lib/project-files.server";
+import { handleInbox } from "./lib/inbox.server";
 import { handleNotifications, startProjectNotificationWorker } from "./lib/notifications.server";
 
 type ServerEntry = {
@@ -84,8 +88,11 @@ const application = {
       if (path === "/api/design") return await handleDesign(request);
       if (path === "/api/leads") return await handleLeads(request);
       if (path === "/api/space") return await handleSpace(request);
+      if (path === "/api/documents") return await handleDocuments(request);
+      if (path === "/api/activity") return await handleActivity(request);
       if (path === "/api/founder") return await handleFounder(request);
       if (path === "/api/project-files") return await handleProjectFiles(request);
+      if (path === "/api/inbox") return await handleInbox(request);
       if (path === "/api/notifications" || path === "/api/notifications/webhook") return await handleNotifications(request);
       if (path === "/api/billing" || path === "/api/catalog") return await handleBilling(request);
       if (path.startsWith("/api/auth/")) return await handleAuth(request);
@@ -95,7 +102,8 @@ const application = {
           const user = await identity(context);
           const founder = path.startsWith("/console");
           if (!user || (founder && (!user.founder || (!user.mfa && !user.localMfaBypass)))) {
-            context.headers.set("Location", founder && user?.founder ? "/login?mfa=1" : "/login");
+            const intended = safeAuthDestination(new URL(request.url).pathname + new URL(request.url).search);
+            context.headers.set("Location", (founder && user?.founder ? "/login?mfa=1" : "/login") + (intended ? (founder && user?.founder ? "&" : "?") + "next=" + encodeURIComponent(intended) : ""));
             return new Response(null, { status: 303, headers: context.headers });
           }
           const handler = await getServerEntry();

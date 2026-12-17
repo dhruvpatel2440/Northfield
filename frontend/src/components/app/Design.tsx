@@ -1,3 +1,4 @@
+import { useNotificationRefresh } from "@/lib/use-notification-refresh";
 import { useListPreference } from "./WorkspaceLayout";
 import { RecordPages, WorkspaceBoard } from "./WorkspaceLayout";
 import {
@@ -147,6 +148,8 @@ function DesignForm({
   build,
   children,
   saved,
+  created,
+  projectLabel,
 }: {
   title: string;
   endpoint: string;
@@ -155,6 +158,8 @@ function DesignForm({
   build: (fields: FormData) => Record<string, unknown>;
   children: ReactNode;
   saved: () => Promise<void>;
+  created?: (result: { id: string; project_id?: string }) => void;
+  projectLabel?: string | undefined;
 }) {
   const [review, setReview] = useState<DesignAction>(),
     [message, setMessage] = useState(""),
@@ -175,7 +180,7 @@ function DesignForm({
     if (!review) {
       if (!event.currentTarget.reportValidity()) return;
       const result = designAction.safeParse({
-        organization,
+        ...(endpoint.includes("founder=1") ? { organization } : {}),
         requestKey: crypto.randomUUID(),
         ...(record ? { id: record.id, revision: record.revision } : {}),
         ...build(new FormData(event.currentTarget)),
@@ -205,6 +210,7 @@ function DesignForm({
       setReview(undefined);
       setBaseRevision(undefined);
       form.current?.reset();
+      created?.(data);
       await saved();
       setMessage("Saved. The current status and history are shown above.");
     } catch (error) {
@@ -245,12 +251,20 @@ function DesignForm({
                 .map(([key, value]) => (
                   <div key={key}>
                     <dt className="capitalize text-muted-foreground">
-                      {key.replaceAll("_", " ")}
+                      {key === "mode"
+                        ? "Request type"
+                        : key.replaceAll("_", " ")}
                     </dt>
                     <dd className="whitespace-pre-wrap break-words">
                       {key === "amount_paise"
                         ? money(Number(value))
-                        : String(value)}
+                        : key === "mode"
+                          ? value === "standalone"
+                            ? "New design request"
+                            : "Existing shared project"
+                          : key === "project"
+                            ? (projectLabel ?? "Selected shared project")
+                            : String(value)}
                     </dd>
                   </div>
                 ))}
@@ -315,14 +329,23 @@ function RequestCard({
   owner,
   endpoint,
   saved,
+  openAssets = false,
 }: {
   record: DesignRequest;
   founder: boolean;
   owner: boolean;
   endpoint: string;
   saved: () => Promise<void>;
+  openAssets?: boolean;
 }) {
   const [openFiles, setOpenFiles] = useState(false);
+  const fileDisclosure = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (openAssets) {
+      setOpenFiles(true);
+      if (fileDisclosure.current) fileDisclosure.current.open = true;
+    }
+  }, [openAssets]);
   const common = {
     endpoint,
     organization: record.organization_id,
@@ -366,7 +389,7 @@ function RequestCard({
             4000,
             20,
           )}
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="field">
               New charge (INR)
               <input
@@ -391,7 +414,7 @@ function RequestCard({
                 defaultValue={record.included_revisions}
               />
             </label>
-            <label className="field">
+            <label className="field sm:col-span-2">
               Delivery date (IST)
               <input
                 name="deadline"
@@ -582,6 +605,12 @@ function RequestCard({
     .forEach((action) => visited.current.add(action.action));
   return (
     <Panel title={record.title}>
+      <span id={"design-request-" + record.id} />
+      {record.request_mode === "standalone" && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Independent design request
+        </p>
+      )}
       <div className="flex flex-wrap gap-3">
         <Status>{record.status.replaceAll("_", " ")}</Status>
         <span className="text-sm">
@@ -655,6 +684,7 @@ function RequestCard({
           </details>
         ))}
       <details
+        ref={fileDisclosure}
         className="mt-5"
         onToggle={(event) => {
           if (event.currentTarget.open) setOpenFiles(true);
@@ -716,6 +746,144 @@ function RequestCard({
   );
 }
 
+function DesignBrief({
+  org,
+  founder,
+  data,
+  endpoint,
+  saved,
+  onAssets,
+}: {
+  org: string;
+  founder: boolean;
+  data: DesignData;
+  endpoint: string;
+  saved: () => Promise<void>;
+  onAssets: (id: string) => void;
+}) {
+  const projects = data.projects.filter(
+    (item) => item.organization_id === org && item.published,
+  );
+  const [mode, setMode] = useState<"existing" | "standalone">(
+    projects.length ? "existing" : "standalone",
+  );
+  const [project, setProject] = useState("");
+  const [created, setCreated] = useState("");
+  return (
+    <Panel title="Submit a design brief">
+      <DesignForm
+        title="Design request"
+        endpoint={endpoint}
+        organization={org}
+        saved={saved}
+        projectLabel={projects.find((item) => item.id === project)?.title}
+        created={(result) => setCreated(result.id)}
+        build={(fields) => ({
+          action: "request",
+          mode,
+          ...(mode === "existing" ? { project } : {}),
+          title: String(fields.get("title")),
+          brief: String(fields.get("brief")),
+          deadline: String(fields.get("deadline")),
+        })}
+      >
+        <label className="field">
+          Request type
+          <select
+            value={mode}
+            onChange={(event) =>
+              setMode(event.target.value as "existing" | "standalone")
+            }
+          >
+            <option value="existing">Existing shared project</option>
+            <option value="standalone">New design request</option>
+          </select>
+        </label>
+        <div hidden={mode !== "existing"}>
+          <label className="field">
+            Shared project
+            <select
+              name="project"
+              value={project}
+              required={mode === "existing"}
+              disabled={mode !== "existing"}
+              onChange={(event) => setProject(event.target.value)}
+            >
+              <option value="" disabled>
+                Choose project
+              </option>
+              {project && !projects.some((item) => item.id === project) && (
+                <option value={project} disabled>
+                  Previously selected project is unavailable
+                </option>
+              )}
+              {projects.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!projects.length && (
+            <p className="mt-2 text-sm">
+              No shared projects are available. Choose New design request to
+              submit independently.
+            </p>
+          )}
+        </div>
+        {mode === "standalone" && (
+          <p className="text-sm">
+            Request a poster, logo, social creative or another design without an
+            existing project. A dedicated design workspace is saved with your
+            brief.
+          </p>
+        )}
+        <label className="field">
+          Request title
+          <input name="title" required minLength={3} maxLength={160} />
+        </label>
+        <label className="field">
+          Objective, audience, formats/dimensions, copy and reference assets
+          <textarea name="brief" required rows={8} />
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Long briefs and pasted text are supported. Technical limit: 100,000
+          characters and 1,250,000 request bytes. Larger supporting documents
+          can be uploaded after saving; your text is never silently shortened.
+        </p>
+        <label className="field">
+          Requested deadline (IST)
+          <input name="deadline" type="date" required />
+        </label>
+        <p className="text-sm">
+          Save the brief first, then add reference and brand files through
+          Project assets and deliverables on its request card. Uploads can be
+          retried later without submitting another brief. The deadline remains
+          subject to accepted scope.
+          {founder
+            ? " Client owners still accept the scope and any payment commitment."
+            : ""}
+        </p>
+      </DesignForm>
+      {created && (
+        <div className="workspace-inset mt-4 border p-4">
+          <p role="status">
+            Your brief is saved. You can add supporting assets now or return to
+            its request card later.
+          </p>
+          <button
+            type="button"
+            className={secondaryAction + " mt-3"}
+            onClick={() => onAssets(created)}
+          >
+            Add reference assets to saved request
+          </button>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 export function Design({
   founder = false,
   organization,
@@ -726,13 +894,13 @@ export function Design({
   const [data, setData] = useState<DesignData>(),
     [message, setMessage] = useState(""),
     [loading, setLoading] = useState(true);
-  const [selectedOrg, setSelectedOrg] = useListPreference<string>("design-organisation", ""),
+  const [selectedOrg, setSelectedOrg] = useListPreference<string>(
+      "design-organisation",
+      "",
+    ),
     [query, setQuery] = useListPreference<string>("design-search", "");
-  const endpoint =
-    "/api/design?" +
-    (founder
-      ? "founder=1"
-      : "organization=" + encodeURIComponent(organization ?? ""));
+  const [assetRequest, setAssetRequest] = useState("");
+  const endpoint = "/api/design" + (founder ? "?founder=1" : "");
   const load = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
@@ -762,12 +930,13 @@ export function Design({
     },
     [endpoint],
   );
+  useNotificationRefresh("design", load);
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
-  const org = founder ? selectedOrg : organization;
+  const org = founder ? selectedOrg : (data?.organization ?? organization);
   const rows =
     data?.rows.filter(
       (row) =>
@@ -778,6 +947,7 @@ export function Design({
     ) ?? [];
   return (
     <WorkspaceBoard
+      notebook
       tools={
         <div className="workspace-card-stack">
           <Panel title="Custom design requests" accent>
@@ -830,67 +1000,30 @@ export function Design({
             )}
           </Panel>
           {data && org && (
-            <Panel title="Submit a design brief">
-              <DesignForm
-                key={org}
-                title="Design request"
-                endpoint={endpoint}
-                organization={org}
-                saved={load}
-                build={(f) => ({
-                  action: "request",
-                  project: String(f.get("project")),
-                  title: String(f.get("title")),
-                  brief: String(f.get("brief")),
-                  deadline: String(f.get("deadline")),
-                })}
-              >
-                <label className="field">
-                  Shared project
-                  <select name="project" required defaultValue="">
-                    <option value="" disabled>
-                      Choose project
-                    </option>
-                    {data.projects
-                      .filter(
-                        (item) =>
-                          item.organization_id === org && item.published,
-                      )
-                      .map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.title}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <label className="field">
-                  Request title
-                  <input name="title" required minLength={3} maxLength={160} />
-                </label>
-                {textField(
-                  "Objective, audience, formats/dimensions, copy and reference assets",
-                  "brief",
-                  "",
-                  10000,
-                  6,
-                )}
-                <label className="field">
-                  Requested deadline (IST)
-                  <input name="deadline" type="date" required />
-                </label>
-                <p className="text-sm">
-                  Upload supporting brand files through the selected project's
-                  Files area. The requested deadline remains subject to an
-                  accepted scope.
-                </p>
-              </DesignForm>
-            </Panel>
+            <DesignBrief
+              key={org}
+              org={org}
+              founder={founder}
+              data={data}
+              endpoint={endpoint}
+              saved={load}
+              onAssets={(id) => {
+                setQuery("");
+                setAssetRequest(id);
+                void load();
+              }}
+            />
           )}
           {data && !org && (
-            <Panel title="Choose a client">
+            <Panel
+              title={
+                founder ? "Choose a client" : "Workspace assignment required"
+              }
+            >
               <p>
-                Select an organisation to create a brief. Existing requests are
-                listed below.
+                {founder
+                  ? "Select an organisation to create a brief. Existing requests are listed below."
+                  : "Complete your profile or contact the studio to confirm your primary workspace before submitting a brief."}
               </p>
             </Panel>
           )}
@@ -899,17 +1032,21 @@ export function Design({
     >
       {data && !rows.length && (
         <Panel title="No requests in this view">
-          <p>Adjust the filters or submit a brief for a shared project.</p>
+          <p>
+            Adjust the filters or submit a brief for an existing project or a
+            new independent design.
+          </p>
         </Panel>
       )}
       {data && (
         <RecordPages
+          singleColumn
           label="requests"
 
           items={data.rows}
           identify={(row) => row.id}
           matches={(row) => rows.includes(row)}
-          filterKey={JSON.stringify([org, query])}
+          filterKey={JSON.stringify([org, query, assetRequest])}
           render={(row) => (
             <RequestCard
               record={row}
@@ -917,6 +1054,7 @@ export function Design({
               owner={data.owner}
               endpoint={endpoint}
               saved={load}
+              openAssets={assetRequest === row.id}
             />
           )}
         />

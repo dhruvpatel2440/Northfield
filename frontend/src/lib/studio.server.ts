@@ -1,3 +1,4 @@
+import { publicProductSchema, type PublicProduct } from "./template-products";
 import { z } from "zod";
 import { authContext, identity } from "./auth.server";
 import { founderClient } from "./local-founder.server";
@@ -6,14 +7,27 @@ import {
   portfolioContent,
   type PublicCaseStudy,
 } from "./studio-contract";
-import type { BillingProduct } from "./billing-contract";
 
-export async function publicMarket(): Promise<BillingProduct[]> {
+export async function publicMarket(): Promise<PublicProduct[]> {
   const endpoint = process.env["SUPABASE_URL"],
     key = process.env["SUPABASE_PUBLISHABLE_KEY"];
   if (!endpoint || !key) {
     const { products } = await import("./mock/data");
     return products.map((product) => ({
+      ...product,
+      description: product.description,
+      category: product.category,
+      collection_slug:
+        product.category === "Café" ? "cafe" : product.category.toLowerCase(),
+      thumbnail: "",
+      previews: [],
+      motif: product.motif,
+      count: product.count,
+      dimensions: product.dimensions,
+      canva: product.canva,
+      palette: product.palette,
+      created_at: "1970-01-01T00:00:00Z",
+      added_order: product.addedOrder,
       slug: product.slug,
       title: product.name,
       price_paise: product.priceInr * 100,
@@ -42,18 +56,7 @@ export async function publicMarket(): Promise<BillingProduct[]> {
     throw new Error(
       "Published templates are temporarily unavailable. Please retry.",
     );
-  return z
-    .array(
-      z.object({
-        slug: z.string().regex(/^[a-z0-9-]{2,80}$/),
-        title: z.string(),
-        price_paise: z.number().int().positive(),
-        sale_enabled: z.boolean(),
-        license_version: z.string(),
-        terms: z.string(),
-      }),
-    )
-    .parse(await response.json());
+  return z.array(publicProductSchema).parse(await response.json());
 }
 
 export async function publicPortfolio(): Promise<PublicCaseStudy[]> {

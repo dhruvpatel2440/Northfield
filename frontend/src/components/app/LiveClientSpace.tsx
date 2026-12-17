@@ -1,3 +1,9 @@
+import { useNotificationRefresh } from "@/lib/use-notification-refresh";
+import { NotificationCenter, NotificationTarget } from "./NotificationCenter";
+import { IntakeEntry } from "../site/IntakeForms";
+import { CheckoutScreen } from "../site/LiveCheckout";
+import { TemplateOrders, BuyerPurchases } from "./TemplateOrders";
+import type { ActionContext } from "@/lib/auth-destination";
 import { ClientAnalytics } from "./StudioOperations";
 import { Design } from "./Design";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -5,7 +11,7 @@ import { safeWebsiteUrl } from "@/lib/websites-contract";
 import { Link } from "@tanstack/react-router";
 import { Panel, Status, type NavTab } from "./Workspace";
 import { WorkspaceOverview } from "./WorkspaceOverview";
-import { RecordPages, WorkspaceBoard } from "./WorkspaceLayout";
+import { RecordPages, WorkspaceBoard, WorkspaceScopeContext } from "./WorkspaceLayout";
 import CorbelDashboard from "@/components/ui/corbel-sales-dashboard";
 import { primaryAction, secondaryAction } from "@/components/site/Content";
 import type { SpaceAction, SpaceData } from "@/lib/space-contract";
@@ -97,20 +103,30 @@ function Projects({ data, refresh }: { data: SpaceData; refresh: () => void }) {
 
 function Support({ data, refresh }: { data: SpaceData; refresh: () => void }) {
   return <WorkspaceBoard tools={<Panel title="Contact support" accent><ActionForm input={{ action: "ticket", organization: data.organization! }} onSaved={refresh} /></Panel>}>
-    <RecordPages items={data.tickets} identify={ticket => ticket.id} label="tickets" render={ticket => <Panel title={ticket.title}><Status>{ticket.status.replaceAll("_", " ")}</Status><p className="mt-3 whitespace-pre-wrap break-words">{ticket.body}</p>
+    <RecordPages items={data.tickets} identify={ticket => ticket.id} label="tickets" render={ticket => <Panel title={ticket.title}>{ticket.care_capability && <Status>{ticket.care_capability === "care_priority" ? "Priority care" : "Care update"}</Status>}<Status>{ticket.status.replaceAll("_", " ")}</Status><p className="mt-3 whitespace-pre-wrap break-words">{ticket.body}</p>
       {data.comments.filter(comment => comment.ticket_id === ticket.id).map(comment => <p key={comment.id} className="mt-4 whitespace-pre-wrap break-words border-t border-rule pt-3 text-sm">{comment.body}<span className="block text-xs text-muted-foreground">{date(comment.created_at)}</span></p>)}
       {["open", "in_progress"].includes(ticket.status) && <ActionForm input={{ action: "comment", organization: data.organization!, record: ticket.id }} onSaved={refresh} />}
     </Panel>} />{!data.tickets.length && <Panel title="Your tickets"><p>No support requests yet.</p></Panel>}</WorkspaceBoard>;
 }
 
-function SpacePanel({ tab, data, refresh }: { tab: string; data: SpaceData; refresh: () => void }) {
-  if (tab === "subscription") return <Subscriptions organization={data.organization} />;
-  if (tab === "meetings") return <Meetings />;
-  if (tab === "profile") return <ClientProfileForm />;
-  if (tab === "library" || tab === "orders" || tab === "billing") return <ClientBilling key={tab + (data.organization ?? "personal")} tab={tab} organization={data.organization} />;
-  if (!data.organization) return <Panel title="No client project assigned yet">
-    <p>Your login is working. Registration creates a personal account; project access begins when the studio links your verified email to an organisation and publishes your project.</p>
-    <p className="mt-3 break-words text-sm text-muted-foreground">Ask the studio to add {data.email} to your client organisation. You can use your profile, template orders and library now.</p>
+function PaymentViews({ tab, data, handoff }: { tab: string; data: SpaceData; handoff?: ActionContext | undefined }) {
+  const order = handoff?.action === "checkout" ? handoff.order : undefined;
+  const [orders, setOrders] = useState<string[]>([]);
+  useEffect(() => { if (order) setOrders(previous => previous.includes(order) ? previous : [...previous, order]); }, [order]);
+  const current = order ? "invoice:" + order : "records";
+  const ids = [...new Set([...orders, ...(order ? [order] : [])])];
+  return <RetainedViews current={current} views={{ records: tab === "subscription" ? <Subscriptions organization={data.organization} {...(handoff?.action === "subscribe" && handoff.plan ? {initialPlan:handoff.plan,initialPeriod:handoff.period} : {})} /> : tab === "orders" ? <TemplateOrders cartRequested={handoff?.action === "cart"} /> : <ClientBilling tab="billing" organization={data.organization} />, ...Object.fromEntries(ids.map(id => ["invoice:" + id, <CheckoutScreen embedded id={id} stage={order === id ? handoff?.stage ?? "payment" : "payment"} />])) }} />;
+}
+function SpacePanel({ tab, data, refresh, handoff, active, onOpenNotification }: { tab: string; data: SpaceData; refresh: () => void; handoff?: ActionContext; active?: boolean; onOpenNotification: (section: string, notice: string) => void }) {
+  if (["billing", "orders", "subscription"].includes(tab)) return <PaymentViews tab={tab} data={data} handoff={active ? handoff : undefined} />;
+  if (tab === "projects" && handoff?.action === "brief") return <div className="workspace-card-stack"><Panel title="Start a project"><IntakeEntry kind="brief" accountId={data.accountId ?? data.email} {...(handoff.service ? {service:handoff.service}: {})} {...(handoff.plan ? {plan:handoff.plan}: {})} /></Panel>{data.organization && <Projects data={data} refresh={refresh} />}</div>;
+  if (tab === "meetings") return <Meetings initialBooking={handoff?.action === "booking"} />;
+  if (tab === "notifications") return <NotificationCenter onOpen={onOpenNotification} />;
+  if (tab === "profile") return <ClientProfileForm onSaved={refresh} />;
+  if (tab === "library") return <BuyerPurchases view="library" />;
+  if (!data.organization) return <Panel title={data.onboarding === "assignment_required" ? "Workspace assignment required" : data.onboarding === "profile_required" ? "Complete your profile" : "Your workspace is being prepared"}>
+    <p>{data.onboarding === "assignment_required" ? "Contact the studio to confirm your primary workspace." : data.onboarding === "profile_required" ? "Add your business and phone details in My profile to finish setting up your workspace." : "Refresh access or contact the studio to confirm your workspace."}</p>
+    <p className="mt-3 break-words text-sm text-muted-foreground">Signed in as {data.email}. Your profile, template orders and library are available.</p>
     <div className="mt-5 flex flex-wrap gap-3">
       <Link to="/space" search={{ tab: "profile" }} className={primaryAction}>My profile</Link>
       <Link to="/space" search={{ tab: "orders" }} className={secondaryAction}>My orders</Link>
@@ -141,8 +157,7 @@ function SpacePanel({ tab, data, refresh }: { tab: string; data: SpaceData; refr
   return <Panel title={content[0]!}><p>{content[1]}</p></Panel>;
 }
 
-export default function LiveClientSpace<T extends string>({ tabs, current, onSelect }: { tabs: readonly NavTab<T>[]; current: T; onSelect: (tab: T) => void }) {
-  const [organization, setOrganization] = useState<string>();
+export default function LiveClientSpace<T extends string>({ tabs, current, onSelect, handoff, notice, onOpenNotification }: { notice?: string | undefined; onOpenNotification?: (section: string, notice: string) => void; handoff?: ActionContext; tabs: readonly NavTab<T>[]; current: T; onSelect: (tab: T) => void }) {
   const [data, setData] = useState<SpaceData>();
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
@@ -150,25 +165,25 @@ export default function LiveClientSpace<T extends string>({ tabs, current, onSel
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    fetch("/api/space" + (organization ? "?organization=" + encodeURIComponent(organization) : ""), { cache: "no-store", signal: controller.signal }).then(async response => {
+    fetch("/api/space", { cache: "no-store", signal: controller.signal }).then(async response => {
       const value = await response.json();
       if (!controller.signal.aborted && (response.status === 401 || response.status === 403)) setData(undefined);
       if (!response.ok) throw new Error(value.message);
       if (!controller.signal.aborted) setData(value);
     }).catch(error => { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Couldn’t load your workspace."); });
     return () => controller.abort();
-  }, [organization, revision]);
+  }, [revision]);
   useEffect(() => {
     const onFocus = () => { if (document.visibilityState === "visible" && !document.activeElement?.closest("form")) refresh(); };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
+  useNotificationRefresh("projects,support,files", refresh);
   const active = data?.organizations.find(org => org.id === data.organization);
-  return <CorbelDashboard workspace="client" tabs={tabs} current={current} caption={active ? active.name + " · " + active.role : "Client Space"} onSelect={onSelect}>
-    {data && <div className="workspace-panel corbel-scope mb-5"><label className="field min-w-0 flex-1">Organisation<select value={data.organization ?? ""} onChange={event => { setData(undefined); setOrganization(event.target.value); }} disabled={!data.organizations.length}>
-      {!data.organizations.length && <option value="">Personal account</option>}{data.organizations.map(org => <option key={org.id} value={org.id}>{org.name} · {org.role}</option>)}
-    </select></label><p className="min-w-0 break-all text-sm text-muted-foreground">{data.email}</p><button type="button" className={secondaryAction} onClick={refresh}>Refresh access</button></div>}
+  return <WorkspaceScopeContext.Provider value={data ? (data.accountId ?? data.email) + ":" + (data.organization ?? "personal") : null}><CorbelDashboard workspace="client" tabs={tabs} current={current} caption={active ? active.name + " · " + active.role : "Client Space"} onSelect={onSelect}>
+    {data && <div className="workspace-panel corbel-scope mb-5"><div className="min-w-0 flex-1"><p className="font-semibold break-words">{data.businessName || active?.name || "Your account"}</p>{active && data.businessName && active.name !== data.businessName && <p className="text-sm text-muted-foreground break-words">Workspace · {active.name}</p>}</div><p className="min-w-0 break-all text-sm text-muted-foreground">{data.email}</p><button type="button" className={secondaryAction} onClick={refresh}>Refresh access</button></div>}
+    {notice && <NotificationTarget notice={notice} />}
     {error && <Panel title="Workspace unavailable"><p role="alert">{error}</p><button type="button" className={secondaryAction + " mt-4"} onClick={refresh}>Retry</button></Panel>}
-    {data ? <RetainedViews key={data.organization ?? "personal"} current={current} views={Object.fromEntries([...new Set([...tabs.map(tab => tab.key), current])].map(key => [key, <SpacePanel key={key} tab={key} data={data} refresh={refresh} />]))} /> : !error && <Panel title="Your workspace"><p role="status">Loading your workspace…</p></Panel>}
-  </CorbelDashboard>;
+    {data ? <RetainedViews key={(data.accountId ?? data.email) + ":" + (data.organization ?? "personal")} current={current} views={Object.fromEntries([...new Set([...tabs.map(tab => tab.key), current])].map(key => [key, <SpacePanel {...(handoff ? {handoff}: {})} key={key} tab={key} onOpenNotification={onOpenNotification ?? (() => {})} active={key === current} data={data} refresh={refresh} />]))} /> : !error && <Panel title="Your workspace"><p role="status">Loading your workspace…</p></Panel>}
+  </CorbelDashboard></WorkspaceScopeContext.Provider>;
 }
