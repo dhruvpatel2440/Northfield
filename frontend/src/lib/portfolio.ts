@@ -13,6 +13,7 @@ export const getPublishedMarket = createServerFn({ method: "GET" }).handler(
     return publicMarket();
   },
 );
+export const getPublishedPlans = createServerFn({method:"GET"}).handler(async()=>{const {publicPlans}=await import("./plans.server");return publicPlans();});
 export function portfolioPreview(project: PublicCaseStudy) {
   return project.cover_url
     ? {

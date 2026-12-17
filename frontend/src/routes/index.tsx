@@ -1,3 +1,5 @@
+import { productPresentation } from "@/lib/template-products";
+import { ProductArtwork } from "@/components/site/ProductArtwork";
 import { responsiveImage } from "@/lib/responsive-image";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
@@ -5,10 +7,9 @@ import { LandingServices } from "@/components/ui/floo-landing-scroll";
 import CloudLedgeHero from "@/components/ui/cloud-ledge-hero";
 import { SectionHeading, pageMeta, secondaryAction } from "@/components/site/Content";
 import HoverRevealCards from "@/components/ui/cards";
-import { ArtCover } from "@/components/site/ArtCover";
 import ReadingMorphCard from "@/components/ui/reading-morph-card";
 import { getPublishedPortfolio, getPublishedMarket, portfolioPreview } from "@/lib/portfolio";
-import { formatInr, queryProducts } from "@/lib/mock/adapter";
+import { formatInr } from "@/lib/mock/adapter";
 
 export const Route = createFileRoute("/")({
   head: () => pageMeta("Websites, design and templates", "Northfield Studio builds useful websites, graphics and Canva templates for small businesses and organisers.", { image: "/media/kit/core.webp" }),
@@ -65,10 +66,10 @@ function Home() {
           <Link to="/market" search={{}} className={secondaryAction}>Browse all packs <ArrowRight size={17} aria-hidden /></Link>
         </SectionHeading>
         <p className="mt-4 max-w-xl text-muted-foreground">Editable Canva packs for busy cafés, hosts and student teams. Swap in your copy and make the design yours.</p>
-        <HoverRevealCards className="mt-8 template-reveal" items={queryProducts({}).flatMap(product => { const entry = market.find(item => item.slug === product.slug); return entry ? [{ ...product, priceInr: entry.price_paise / 100 }] : []; }).slice(0, 4).map((product) => ({
+        <HoverRevealCards className="mt-8 template-reveal" items={market.map(productPresentation).slice(0, 4).map((product) => ({
           id: product.slug, title: product.name, subtitle: `${product.count} templates · ${formatInr(product.priceInr)}`,
           href: `/market/${product.slug}`,
-          artwork: <ArtCover title={product.name} palette={product.palette} motif={product.motif} />,
+          artwork: <ProductArtwork product={product} />,
         }))} />
       </section>
     </>

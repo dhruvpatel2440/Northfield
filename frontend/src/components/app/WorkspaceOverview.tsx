@@ -57,6 +57,8 @@ export function WorkspaceOverview(props: OverviewProps) {
       ]}
     >
       <div className="finance-bento-details">
+        {props.workspace === "client" && props.data.summary && <Panel title="Billing and care"><p className="text-sm">{props.data.summary.payableInvoices === null ? "Billing summary is temporarily unavailable." : "Invoices awaiting payment or verification in latest billing records · " + props.data.summary.payableInvoices}</p>{props.data.summary.plans === null ? <p className="mt-3 text-sm">Care summary is temporarily unavailable.</p> : props.data.summary.plans.length ? props.data.summary.plans.map((plan, index) => <p key={plan.name + index} className="mt-3 text-sm">{plan.name} · {plan.status}{plan.paidThrough ? " · Paid through " + dueDate.format(new Date(plan.paidThrough)) : ""}</p>) : <p className="mt-3 text-sm">No care plan assigned.</p>}</Panel>}
+
         <Panel title="Next steps">
           <div className="finance-bento-list">
             {awaitingReview.length > 0 && (

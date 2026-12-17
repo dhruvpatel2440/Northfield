@@ -1,0 +1,80 @@
+[
+  {
+    "file": "synthetic-invoice.pdf",
+    "pages": 1,
+    "a4": true,
+    "textChars": 1101,
+    "synthetic": true,
+    "footer": true,
+    "bounds": true,
+    "sourceNumber": true,
+    "masked": true,
+    "unicode": true,
+    "privateExcluded": true
+  },
+  {
+    "file": "synthetic-multipage.pdf",
+    "pages": 13,
+    "a4": true,
+    "textChars": 34872,
+    "synthetic": true,
+    "footer": true,
+    "bounds": true,
+    "sourceNumber": true,
+    "masked": true,
+    "unicode": true,
+    "privateExcluded": true
+  },
+  {
+    "file": "synthetic-receipt.pdf",
+    "pages": 2,
+    "a4": true,
+    "textChars": 1225,
+    "synthetic": true,
+    "footer": true,
+    "bounds": true,
+    "sourceNumber": true,
+    "masked": true,
+    "unicode": true,
+    "privateExcluded": true
+  },
+  {
+    "file": "synthetic-refund.pdf",
+    "pages": 2,
+    "a4": true,
+    "textChars": 1511,
+    "synthetic": true,
+    "footer": true,
+    "bounds": true,
+    "sourceNumber": true,
+    "masked": true,
+    "unicode": true,
+    "privateExcluded": true
+  },
+  {
+    "file": "synthetic-subscription.pdf",
+    "pages": 2,
+    "a4": true,
+    "textChars": 2725,
+    "synthetic": true,
+    "footer": true,
+    "bounds": true,
+    "sourceNumber": true,
+    "masked": true,
+    "unicode": true,
+    "privateExcluded": true
+  },
+  {
+    "file": "synthetic-template.pdf",
+    "pages": 2,
+    "a4": true,
+    "textChars": 1243,
+    "synthetic": true,
+    "footer": true,
+    "bounds": true,
+    "sourceNumber": true,
+    "masked": true,
+    "unicode": true,
+    "privateExcluded": true
+  }
+]

@@ -1,3 +1,4 @@
+import { observeActionAccount } from "@/lib/action-drafts";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
@@ -5,6 +6,7 @@ import { pageMeta, primaryAction, secondaryAction } from "@/components/site/Cont
 import { PageIntro } from "@/components/site/PageIntro";
 import { HeadingReveal } from "@/components/ui/heading-reveal";
 import { ProfileFields } from "@/components/app/ClientProfileForm";
+import { safeAuthDestination } from "@/lib/auth-destination";
 import { profileSchema } from "@/lib/profile-contract";
 
 export const Route = createFileRoute("/login")({
@@ -27,14 +29,15 @@ export function AccountPage({ initialMode = "login" }: { initialMode?: Mode }) {
     const query = new URLSearchParams(window.location.search);
     if (query.has("mfa")) {
       setMode("mfa");
-      void fetch("/api/auth/session", { cache: "no-store" }).then(async response => { if (!response.ok) return; const user = await response.json(); if (user.founder && user.localMfaBypass) window.location.replace("/console"); }).catch(() => {});
+      void fetch("/api/auth/session", { cache: "no-store" }).then(async response => { if (!response.ok) return; const user = await response.json(); if (user.founder && user.localMfaBypass) window.location.replace(safeAuthDestination(query.get("next")) ?? "/console"); }).catch(() => {});
     }
     else if (query.has("reset")) setMode("password");
+    else if (query.get("mode") === "recover") setMode("recover");
     else if (query.get("mode") === "signup") setMode("signup");
     if (query.get("verification") === "failed") setMessage("This email link could not be verified. Open it in the browser where you requested it, or request a fresh link.");
   }, []);
   async function send(action: string, payload: object) {
-    const response = await fetch("/api/auth/" + action, {
+    const response = await fetch("/api/auth/" + action + (safeAuthDestination(new URLSearchParams(window.location.search).get("next")) ? "?next=" + encodeURIComponent(new URLSearchParams(window.location.search).get("next")!) : ""), {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     });
     const result = await response.json();
@@ -65,22 +68,22 @@ export function AccountPage({ initialMode = "login" }: { initialMode?: Mode }) {
     try {
       const action = mode === "mfa" && !factorId ? "mfa-setup" : mode;
       const { response, result } = await send(action, {
-        email, password: form.get("password"), token: form.get("code"), code: form.get("code"), factorId,
+        email, password: form.get("password"), confirmPassword: form.get("confirmPassword"), token: form.get("code"), code: form.get("code"), factorId,
         type: recovery ? "recovery" : "signup", ...(profile ? { profile, consent: form.has("consent") } : {}),
       });
       if (!response.ok) { setMessage(result.message ?? "Couldn’t complete this request."); return; }
       if (result.destination) {
-        const next = new URLSearchParams(window.location.search).get("next") ?? "";
-        const safeNext = next === "/cart" || /^\/checkout(?:\/reference|\/status)?\?order=[0-9a-f-]{36}$/i.test(next);
-        window.location.assign(result.destination === "/space" && safeNext ? next : result.destination); return;
+        const session=await fetch("/api/auth/session",{cache:"no-store"});
+        if(session.ok) { const account=await session.json(); observeActionAccount(account.id); }
+        window.location.assign(result.destination); return;
       }
       if (result.factorId) { setFactorId(result.factorId); setQr(result.qr ?? ""); setSetupKey(result.setupKey ?? ""); }
-      if (mode === "signup" || mode === "recover") { setRecovery(mode === "recover"); setMode("verify"); }
+      if (mode === "signup") { setRecovery(false); setMode("verify"); }
       setMessage(result.message ?? "");
     } catch { setMessage("Couldn’t reach account access. Please retry."); }
     finally { setPending(false); }
   }
-  const titles = { login: "Sign in", signup: "Create account", recover: "Recover account", verify: "Verify email", password: "Set new password", mfa: "Founder verification" };
+  const titles = { login: "Sign in", signup: "Create account", recover: "Forgot password", verify: "Verify email", password: "Set new password", mfa: "Founder verification" };
   return <>
     <PageIntro eyebrow="Client and founder access" title={<><HeadingReveal text={mode === "signup" ? "Make yourself " : "Welcome "} /><span className="kit-highlight"><HeadingReveal text={mode === "signup" ? "at home." : "back."} accent delay={.2} /></span></>}>Your projects and studio, together.</PageIntro>
     <section className="container-x section-space login-access">

@@ -1,3 +1,5 @@
+import { useNotificationRefresh } from "@/lib/use-notification-refresh";
+import { RetainedViews } from "./RetainedViews";
 import { useListPreference } from "./WorkspaceLayout";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Download, FileUp } from "lucide-react";
@@ -13,7 +15,7 @@ export function ProjectFileLibrary({ projects, founder = false, onChanged }: { p
   const project = projects.find(item => item.id === selected) ?? projects[0];
   if (!project) return <Panel title="Project files"><p>{founder ? "Create a project before adding files." : "Files will appear when the studio shares a project with you."}</p></Panel>;
   const picker = <label className="field">Choose project<select value={project.id} onChange={event => setSelected(event.target.value)}>{projects.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>;
-  return <ProjectFiles key={project.id} project={project} founder={founder} picker={picker} {...(onChanged ? { onChanged } : {})} />;
+  return <RetainedViews current={project.id} views={Object.fromEntries(projects.map(item => [item.id, <ProjectFiles key={item.id} project={item} founder={founder} picker={picker} {...(onChanged ? { onChanged } : {})} />]))} />;
 }
 export function ProjectFilesDisclosure(props: { project: FileProject; founder?: boolean; onChanged?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -39,6 +41,7 @@ export function ProjectFiles({ project, founder = false, onChanged, picker }: { 
     } catch (error) { if (!signal?.aborted) setMessage(error instanceof Error ? error.message : "Files could not be loaded."); }
     finally { if (!signal?.aborted) setLoading(false); }
   }, [endpoint]);
+  useNotificationRefresh("files", load);
   useEffect(() => { const controller = new AbortController(); void load(controller.signal); return () => controller.abort(); }, [load]);
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!selected || pending) return;

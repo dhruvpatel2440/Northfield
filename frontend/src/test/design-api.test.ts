@@ -59,10 +59,19 @@ test("design API rejects missing identity, forged founder scope and cross-origin
   expect(mock.rpc).not.toHaveBeenCalled();
 });
 test("design API validates scope, exact version, confirmations and bounded payloads before RPC", async () => {
+  mock.rpc.mockResolvedValueOnce({
+    data: { status: "ok", organization },
+    error: null,
+  });
   expect(
     (await handleDesign(new Request("https://northfield.test/api/design")))
       .status,
-  ).toBe(400);
+  ).toBe(200);
+  expect(mock.rpc).toHaveBeenLastCalledWith("design_workspace", {
+    p_org: null,
+    p_founder: false,
+  });
+  mock.rpc.mockClear();
   expect((await handleDesign(post({ ...body, confirmed: false }))).status).toBe(
     400,
   );

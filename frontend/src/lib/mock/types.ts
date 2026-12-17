@@ -17,7 +17,7 @@ export type CaseStudy = {
   palette: Palette;
 };
 
-export type ProductCategory = "Café" | "Festival" | "Wedding" | "Campus";
+export type ProductCategory = string;
 export type Product = {
   slug: string;
   name: string;
@@ -31,6 +31,9 @@ export type Product = {
   motif: ArtMotif;
   palette: Palette;
   addedOrder: number;
+  thumbnail?: string;
+  previews?: string[];
+  collection?: string;
 };
 
 export type Plan = {

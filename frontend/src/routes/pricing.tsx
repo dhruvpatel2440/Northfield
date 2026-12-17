@@ -4,12 +4,13 @@ import { useState } from "react";
 import { pageMeta, primaryAction, secondaryAction } from "@/components/site/Content";
 import { PageIntro } from "@/components/site/PageIntro";
 import { HeadingReveal } from "@/components/ui/heading-reveal";
-import { formatInr, listPlans } from "@/lib/mock/adapter";
-import { recurringPrice, yearlySaving, type Billing } from "@/lib/pricing";
+import { formatInr } from "@/lib/mock/adapter";
+import { type Billing } from "@/lib/pricing";
+import { getPublishedPlans } from "@/lib/portfolio";
 
 const questions = [
   ["How do setup and recurring fees work?", "Setup covers the initial build. The recurring price is the website care charge for the monthly or annual billing cycle."],
-  ["What does annual billing include?", "The sample annual price equals ten monthly instalments and is shown as an annual payment."],
+  ["What does annual billing include?", "The annual amount and included features follow the selected published plan version. Review its terms before creating an invoice."],
   ["Can I request more pages or revisions?", "Yes. Additional pages, features and revision rounds can be scoped separately in the project quote."],
   ["Are the domain and paid integrations included?", "Custom domains, ecommerce, major redesigns and paid third party services are quoted separately."],
   ["Can I get graphics without a website?", "Yes. Request a single project or a monthly design package with agreed formats and revision limits."],
@@ -18,14 +19,15 @@ const questions = [
 
 export const Route = createFileRoute("/pricing")({
   head: () => pageMeta("Pricing", "Compare illustrative website setup fees, monthly and annual plans, and custom design packages."),
-  component: Pricing,
+  loader:()=>getPublishedPlans(),staleTime:0,component: Pricing,
 });
 
 function Pricing() {
+  const plans=Route.useLoaderData();
   const [billing, setBilling] = useState<Billing>("monthly");
   return (
     <>
-      <PageIntro eyebrow="Pricing" title={<><HeadingReveal text="Simple plans." /><br /><span className="kit-highlight"><HeadingReveal text="Real growth." accent delay={.2} /></span></>}>One setup fee and a separate care plan. Prices are illustrative until confirmed in a project quote.</PageIntro>
+      <PageIntro eyebrow="Pricing" title={<><HeadingReveal text="Simple plans." /><br /><span className="kit-highlight"><HeadingReveal text="Real growth." accent delay={.2} /></span></>}>One setup fee and a separate care plan. Setup is confirmed in a project quote; care follows the published plan and accepted terms.</PageIntro>
       <section className="container-x section-space" aria-label="Website plans">
         <fieldset className="mb-7">
           <legend className="mb-3 text-sm font-semibold">Billing cycle</legend>
@@ -35,15 +37,16 @@ function Pricing() {
             </label>)}
           </div>
         </fieldset>
+        {!plans.length&&<p className="mb-6 text-muted-foreground">No care plans are currently published. Contact the studio for a reviewed scope.</p>}
         <div className="grid gap-5 lg:grid-cols-3">
-          {listPlans().map((plan) => <article key={plan.id} className="plan-card flex flex-col p-5 sm:p-6" data-featured={plan.id === "growth"}>
+          {plans.map((plan) => <article key={plan.id} className="plan-card flex flex-col p-5 sm:p-6" data-featured={plan.id === "growth"}>
             <h2 className="font-display text-2xl font-medium">{plan.name}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{plan.blurb}</p>
-            <p className="mt-6 font-display text-4xl tracking-tight" aria-live="polite"><span key={billing}>{formatInr(recurringPrice(plan, billing))}</span><span className="ml-1 text-sm tracking-normal text-muted-foreground">/ {billing === "monthly" ? "month" : "year"}</span></p>
-            <p className="mt-2 text-sm text-muted-foreground">{formatInr(plan.setupInr)} one time setup</p>
-            {billing === "yearly" && <p className="mt-2 text-sm text-primary">Save {formatInr(yearlySaving(plan))} per year at this rate.</p>}
+            <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>
+            <p className="mt-6 font-display text-4xl tracking-tight" aria-live="polite"><span key={billing}>{formatInr((billing==="monthly"?plan.monthly_paise:plan.yearly_paise)/100)}</span><span className="ml-1 text-sm tracking-normal text-muted-foreground">/ {billing === "monthly" ? "month" : "year"}</span></p>
+            <p className="mt-2 text-sm text-muted-foreground">{formatInr(plan.setup_paise/100)} indicative one time setup</p>
+            {billing === "yearly" && plan.monthly_paise*12>plan.yearly_paise && <p className="mt-2 text-sm text-primary">Save {formatInr((plan.monthly_paise*12-plan.yearly_paise)/100)} per year at this rate.</p>}
             <ul className="my-6 space-y-3 border-t border-rule pt-5">{plan.features.map((feature) => <li key={feature} className="flex gap-2 text-sm"><Check size={17} className="shrink-0 text-primary" aria-hidden /> {feature}</li>)}</ul>
-            <Link to="/start" search={{ service: "web", plan: plan.id }} className={(plan.id === "growth" ? primaryAction : secondaryAction) + " mt-auto self-start"}>Ask about {plan.name} <ArrowRight size={17} aria-hidden /></Link>
+            {plan.intervals.includes(billing==="monthly"?1:12)?<Link to="/space" search={{ tab:"subscription",action:"subscribe",plan:plan.id,period:billing }} className={(plan.id === "growth" ? primaryAction : secondaryAction) + " mt-auto self-start"}>Choose {plan.name} <ArrowRight size={17} aria-hidden /></Link>:<p className="mt-auto text-sm">This billing period is unavailable.</p>}
           </article>)}
         </div>
         <div className="mt-7 grid gap-5 md:grid-cols-2">

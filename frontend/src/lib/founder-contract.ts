@@ -29,7 +29,7 @@ export type FounderData = {
   approvals: { id: string; organization_id: string; project_id: string; actor_id: string; actor_email: string; revision: number; created_at: string }[];
   milestones: { id: string; organization_id: string; project_id: string; title: string; completed: boolean; due_date: string | null }[];
   updates: { id: string; project_id: string; body: string; published: boolean; revision: number | null; created_at: string }[];
-  tickets: { id: string; organization_id: string; title: string; body: string; status: string }[];
+  tickets: { id: string; organization_id: string; title: string; body: string; care_capability?: "care_updates"|"care_priority"|null; status: string }[];
   comments: { id: string; ticket_id: string; body: string; created_at: string }[];
   audit: { id: string; actor_id: string; action: string; record_id: string; organization_id: string; created_at: string }[];
 };

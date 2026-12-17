@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { AuthGate } from "../components/app/AuthGate";
-import { ProjectFiles } from "../components/app/ProjectFiles";
+import { ProjectFileLibrary, ProjectFiles } from "../components/app/ProjectFiles";
 import LiveClientSpace from "../components/app/LiveClientSpace";
 
 vi.mock("@/components/ui/corbel-sales-dashboard", () => ({ default: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
@@ -54,4 +54,29 @@ it("preserves client file selection while workspace data refreshes after the pic
   await act(async () => finishRefresh(reply(data)));
   expect(screen.getByLabelText("Upload project asset")).toBe(input);
   expect(screen.getByRole("button", { name: "Upload asset" })).toBeEnabled();
+});
+
+it("retains native selected files when switching between authorised projects", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => reply({ files: [] })));
+  render(<ProjectFileLibrary projects={[project,{id:"another-project",title:"Another project"}]} />);
+  const input=await screen.findByLabelText("Upload project asset");
+  const file=new File(["bytes"],"draft-logo.png");
+  fireEvent.change(input,{target:{files:[file]}});
+  fireEvent.change(screen.getByRole("combobox",{name:"Choose project"}),{target:{value:"another-project"}});
+  await waitFor(()=>expect(input.closest("[hidden]")).not.toBeNull());
+  fireEvent.change(screen.getByRole("combobox",{name:"Choose project"}),{target:{value:project.id}});
+  await waitFor(()=>expect(input.closest("[hidden]")).toBeNull());
+  expect((input as HTMLInputElement).files?.[0]).toBe(file);
+  expect(screen.getByRole("button",{name:"Upload asset"})).toBeEnabled();
+});
+
+it("clears protected form drafts after a confirmed account identity change",async()=>{
+ let checks=0;
+ vi.stubGlobal("fetch",vi.fn(async()=>reply({id:++checks===1?"client-a":"client-b",founder:false})));
+ render(<AuthGate><input aria-label="Private draft" defaultValue="" /></AuthGate>);
+ const original=await screen.findByLabelText("Private draft");
+ fireEvent.change(original,{target:{value:"Client A confidential draft"}});
+ fireEvent.focus(window);
+ await waitFor(()=>expect(screen.getByLabelText("Private draft")).not.toBe(original));
+ expect(screen.getByLabelText("Private draft")).toHaveValue("");
 });

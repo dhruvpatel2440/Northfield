@@ -12,7 +12,25 @@ export const designStates = [
   "closed",
   "cancelled",
 ] as const;
-const common = { organization: z.uuid(), requestKey: z.uuid() };
+export const DESIGN_BRIEF_CHARACTERS = 100000;
+export const DESIGN_REQUEST_BYTES = 1250000;
+const common = { organization: z.uuid().optional(), requestKey: z.uuid() };
+const requestFields = {
+  ...common,
+  action: z.literal("request"),
+  title: z.string().trim().min(3).max(160),
+  brief: z
+    .string()
+    .refine(
+      (value) => Array.from(value.trim()).length >= 20,
+      "Describe the design in at least 20 characters.",
+    )
+    .refine(
+      (value) => Array.from(value).length <= DESIGN_BRIEF_CHARACTERS,
+      "This brief exceeds the technical limit of 100,000 characters. Your draft is preserved; shorten it or attach a supporting document.",
+    ),
+  deadline: z.iso.date(),
+};
 const record = {
   ...common,
   id: z.uuid(),
@@ -20,14 +38,14 @@ const record = {
 };
 const reason = z.string().trim().min(5).max(4000);
 export const designAction = z.discriminatedUnion("action", [
-  z.strictObject({
-    ...common,
-    action: z.literal("request"),
-    project: z.uuid(),
-    title: z.string().trim().min(3).max(160),
-    brief: z.string().trim().min(20).max(10000),
-    deadline: z.iso.date(),
-  }),
+  z.discriminatedUnion("mode", [
+    z.strictObject({
+      ...requestFields,
+      mode: z.literal("existing").optional(),
+      project: z.uuid(),
+    }),
+    z.strictObject({ ...requestFields, mode: z.literal("standalone") }),
+  ]),
   z.strictObject({
     ...record,
     action: z.literal("quote"),
@@ -85,6 +103,7 @@ export type DesignRequest = {
   id: string;
   organization_id: string;
   project_id: string;
+  request_mode?: "existing" | "standalone";
   title: string;
   brief: string;
   deadline: string;
@@ -117,6 +136,7 @@ export type DesignRequest = {
   }[];
 };
 export type DesignData = {
+  organization?: string | null;
   rows: DesignRequest[];
   total: number;
   owner: boolean;

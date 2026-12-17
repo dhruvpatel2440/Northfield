@@ -27,7 +27,7 @@ const booking = z.strictObject({
   slot: z.enum(bookingTimes),
 });
 
-const envelope = { requestKey: z.uuidv4(), website: z.literal("") };
+const envelope = { accountId: z.uuid(), requestKey: z.uuidv4(), website: z.literal("") };
 export const intakeSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...envelope, kind: z.literal("brief"), payload: brief }),
   z.strictObject({ ...envelope, kind: z.literal("booking"), payload: booking }),

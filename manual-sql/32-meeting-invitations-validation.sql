@@ -1,0 +1,25 @@
+-- Read-only Module 09 metadata/integrity; no participant emails, agenda, notes or join links.
+select jsonb_build_object(
+ 'invitation_columns',(select count(*) from information_schema.columns where table_schema='northfield_private' and table_name='meetings' and column_name in ('initiator_id','recipient_id','client_id','organization_id','project_id','agenda','requested_end_at','invitation_state','response_due_id','invitation_version')),
+ 'private_tables_rls',(select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='northfield_private' and c.relname in ('meetings','meeting_history','meeting_operations') and c.relrowsecurity),
+ 'direct_private_access',(select count(*) from (values('meetings'),('meeting_history'),('meeting_operations')) t(name) where has_table_privilege('authenticated','northfield_private.'||name,'select,insert,update,delete')),
+ 'anonymous_action',has_function_privilege('anon','public.meeting_action(text,uuid,integer,jsonb,uuid)','execute'),
+ 'authenticated_action',has_function_privilege('authenticated','public.meeting_action(text,uuid,integer,jsonb,uuid)','execute'),
+ 'anonymous_workspace',has_function_privilege('anon','public.meeting_workspace(boolean)','execute'),
+ 'authenticated_workspace',has_function_privilege('authenticated','public.meeting_workspace(boolean)','execute'),
+ 'private_execution',(select count(*) from pg_roles r cross join (values('northfield_private.module09_meeting_action(text,uuid,integer,jsonb,uuid)'),('northfield_private.module09_meeting_workspace(boolean)'),('northfield_private.module09_enqueue_meeting(uuid,text,uuid,timestamptz)'),('northfield_private.module09_notification_eligible(uuid)'),('northfield_private.enqueue_invitation(uuid,uuid,uuid,uuid,boolean)')) f(signature) where r.rolname in ('anon','authenticated','service_role') and has_function_privilege(r.rolname,f.signature,'execute')),
+ 'overlap_constraint',exists(select 1 from pg_constraint where conrelid='northfield_private.meetings'::regclass and conname='meetings_no_confirmed_overlap' and contype='x'),
+ 'party_constraint',exists(select 1 from pg_constraint where conrelid='northfield_private.meetings'::regclass and conname='meeting_invitation_parties' and contype='c'),
+ 'project_scope_fk',exists(select 1 from pg_constraint where conrelid='northfield_private.meetings'::regclass and conname='meeting_project_scope' and contype='f'),
+ 'booking_capture_trigger',(select tgenabled from pg_trigger where tgname='intake_booking' and tgrelid='northfield_private.intake_requests'::regclass),
+ 'schedule_lock',position('northfield-meeting-schedule' in pg_get_functiondef('public.meeting_action(text,uuid,integer,jsonb,uuid)'::regprocedure))>0,
+ 'confirmed_overlaps',(select count(*) from northfield_private.meetings a join northfield_private.meetings b on a.id<b.id and a.status='confirmed' and b.status='confirmed' and a.starts_at<b.ends_at and a.ends_at>b.starts_at),
+ 'invalid_participants',(select count(*) from northfield_private.meetings where invitation_state<>'legacy' and (client_id is null or initiator_id is null or recipient_id is null or initiator_id=recipient_id or client_id not in (initiator_id,recipient_id))),
+ 'cross_org_projects',(select count(*) from northfield_private.meetings m join public.space_projects p on p.id=m.project_id where m.organization_id is distinct from p.organization_id),
+ 'unaccepted_confirmations',(select count(*) from northfield_private.meetings where client_id is not null and status='confirmed' and invitation_state not in ('accepted','pending')),
+ 'legacy_meetings',(select count(*) from northfield_private.meetings where invitation_state='legacy'),
+ 'invitations',(select count(*) from northfield_private.meetings where invitation_state<>'legacy'),
+ 'notification_kinds',(select count(*) from (values('meeting_invitation_client'),('meeting_invitation_founder'),('meeting_response_client'),('meeting_response_founder')) k(name) where position(k.name in pg_get_constraintdef((select oid from pg_constraint where conrelid='northfield_private.notification_events'::regclass and conname='notification_events_kind_check')))>0),
+ 'local_adapter',position('meeting_action' in pg_get_functiondef('public.service_local_founder(uuid,text,jsonb)'::regprocedure))>0,
+ 'functions',(select jsonb_agg(jsonb_build_object('name',p.proname,'security_definer',p.prosecdef,'configuration',p.proconfig) order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('meeting_action','meeting_workspace'))
+) northfield_meeting_invitations_check;

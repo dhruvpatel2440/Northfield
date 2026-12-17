@@ -1,10 +1,24 @@
+import { TiltedGridHero } from "@/components/ui/tilted-grid-hero";
+import { ServiceModel } from "./ServiceModel";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Pause, Play } from "lucide-react";
+import { useState } from "react";
 import { ProjectImage, SectionHeading, primaryAction, secondaryAction } from "./Content";
 import HoverRevealCards from "@/components/ui/cards";
 import { projectPreviews } from "@/lib/project-previews";
 import { HeadingReveal } from "@/components/ui/heading-reveal";
 import type { PublicCaseStudy } from "@/lib/studio-contract";
+
+const designPrints = [
+  "navratri",
+  "diwali",
+  "follow-us",
+  "ganesh-chaturthi",
+  "dussehra",
+  "gujarati-new-year",
+  "janmashtami",
+  "independence-day",
+].map(name => ({ src: `/media/design-prints/${name}.webp` }));
 
 const serviceCopy = {
   web: {
@@ -32,23 +46,67 @@ const serviceCopy = {
 export function ServicePage({ kind, portfolio }: { kind: "web" | "design"; portfolio: PublicCaseStudy[] }) {
   const service = serviceCopy[kind];
   const projects = portfolio.filter(project => project.discipline === (kind === "web" ? "Web" : "Design"));
+  const [reelPaused, setReelPaused] = useState(false);
+  const heading = (
+    <header>
+      <p className="eyebrow mb-5">{service.label}</p>
+      <h1 className="display-xl kit-heading">
+        <HeadingReveal text={service.title} /><br />
+        <span className="kit-highlight"><HeadingReveal text={service.accent} accent delay={.2} /></span>
+      </h1>
+    </header>
+  );
+  const details = (
+    <div className={kind === "design" ? "design-hero-details" : undefined}>
+      <p className="mt-6 max-w-md text-lg text-muted-foreground">{service.intro}</p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link to="/start" search={{ service: kind }} className={primaryAction}>Request a quote <ArrowRight size={17} aria-hidden /></Link>
+        <Link to="/pricing" className={secondaryAction}>See pricing</Link>
+      </div>
+    </div>
+  );
+
   return (
     <>
-      <section className="kit-split container-x section-space border-b border-rule">
-        <div className="min-w-0">
-          <p className="eyebrow mb-5">{service.label}</p>
-          <h1 className="display-xl kit-heading"><HeadingReveal text={service.title} /><br /><span className="kit-highlight"><HeadingReveal text={service.accent} accent delay={.2} /></span></h1>
-          <p className="mt-6 max-w-md text-lg text-muted-foreground">{service.intro}</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/start" search={{ service: kind }} className={primaryAction}>Request a quote <ArrowRight size={17} aria-hidden /></Link>
-            <Link to="/pricing" className={secondaryAction}>See pricing</Link>
+      {kind === "design" ? (
+        <section className="kit-split container-x section-space design-reel-hero" data-reel-paused={reelPaused}>
+          {heading}
+          <div className="design-reel-art">
+            <TiltedGridHero
+              images={designPrints}
+              className="design-print-reel"
+              speed={5}
+              tileHeight={74}
+              aspectRatio={0.66}
+              gap={9}
+              axis={50}
+              curve={49}
+              fade={10}
+              role="img"
+              aria-label="Patel Farshan portfolio prints for festival campaigns, Independence Day and social promotion"
+            >
+              <ServiceModel kind="design" />
+            </TiltedGridHero>
+            <button
+              type="button"
+              className="design-reel-toggle"
+              aria-label={reelPaused ? "Play portfolio reel" : "Pause portfolio reel"}
+              onClick={() => setReelPaused(paused => !paused)}
+            >
+              {reelPaused ? <Play size={17} aria-hidden /> : <Pause size={17} aria-hidden />}
+            </button>
           </div>
-        </div>
-        <figure className={`kit-art kit-art-${kind}`}>
-          <div className="kit-art-layer" />
-          <img src={`/media/kit/${kind}.webp`} width={640} height={554} alt={kind === "web" ? "Layered lavender glass panels framing a lime code symbol" : "A café menu, Navratri poster, and wedding invitation layered above a coral ribbon"} />
-        </figure>
-      </section>
+          {details}
+        </section>
+      ) : (
+        <section className="kit-split container-x section-space border-b border-rule">
+          <div className="min-w-0">
+            {heading}
+            {details}
+          </div>
+          <ServiceModel kind="web" />
+        </section>
+      )}
       <section className="container-x section-space">
         <SectionHeading label={service.label} title="What we can build." />
         <div className="mt-8 grid gap-x-8 gap-y-6 md:grid-cols-2">

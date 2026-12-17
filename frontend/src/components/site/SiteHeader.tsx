@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowUpRight, Menu, ShoppingBag, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "./Mark";
-import { cartProducts, useDemoData } from "@/lib/demo-session";
+import { useTemplateCart } from "@/lib/template-cart";
 
 export const primaryNav = [
   { to: "/work", label: "Work" },
@@ -14,7 +14,8 @@ export const primaryNav = [
 ] as const;
 
 export function SiteHeader({ dark }: { dark: boolean }) {
-  const cartCount = cartProducts(useDemoData()).length;
+  const selection = useTemplateCart();
+  const cartCount = selection.cart.length;
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);

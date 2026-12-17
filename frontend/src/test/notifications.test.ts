@@ -24,7 +24,7 @@ it("renders responsive, escaped emails with private workspace links and plain te
     expect(rendered.htmlContent).not.toContain("<script>alert"); expect(rendered.htmlContent).toContain("&lt;script&gt;");
     expect(rendered.textContent).toContain(["invoice_issued", "payment_submitted", "payment_approved", "payment_rejected", "template_purchase", "subscription_reminder", "subscription_grace", "subscription_expired"].includes(kind) ? "Updated" : "Revision 3"); expect(rendered.textContent).toContain("IST");
     expect(rendered.htmlContent).not.toContain("/storage/"); expect(rendered.htmlContent).not.toContain("token=");
-    expect(rendered.textContent).toContain(["feedback", "approval", "booking_request", "meeting_change_request", "payment_submitted", "design_founder"].includes(kind) ? "/console?tab=" : "/space?tab=");
+    expect(rendered.textContent).toContain(["feedback", "approval", "booking_request", "meeting_change_request", "payment_submitted", "design_founder", "meeting_invitation_founder", "meeting_response_founder"].includes(kind) ? "/console?tab=" : "/space?tab=");
   }
   expect(() => renderNotificationEmail({ ...job, app_origin: "https://attacker.test/path" })).toThrow();
   expect(() => renderNotificationEmail({ ...job, app_origin: "javascript:alert(1)" })).toThrow();

@@ -1,7 +1,10 @@
+import { recordAuthActivity } from "./auth-activity.server";
+import { safeAuthDestination } from "./auth-destination";
+import { recoveryCookie, recoveryNonce } from "./recovery.server";
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from "@supabase/ssr";
 import { z } from "zod";
 import { profileSchema, readProfile } from "./profile-contract";
-import { clearOtpChallenge, getOtpChallenge, issueBrevoOtp, limitOtpVerification, setOtpChallenge, usesBrevoOtp } from "./brevo-otp.server";
+import { issueRecoveryLink, clearOtpChallenge, getOtpChallenge, issueBrevoOtp, limitOtpVerification, setOtpChallenge, usesBrevoOtp } from "./brevo-otp.server";
 import { OtpLimitError } from "./otp-limits.server";
 import { founderClient, localFounderMfaBypass } from "./local-founder.server";
 
@@ -51,7 +54,7 @@ function authMessage(code: string | undefined, status: number | undefined) {
   if (code === "email_address_not_authorized" || code === "over_email_send_rate_limit") return "Email delivery is restricted by the studio’s mail provider. Please contact the studio or try again later.";
   return "Account access failed. Please check your details and try again.";
 }
-export async function handleAuth(request: Request) {
+async function handleAuthCore(request: Request, audit: { actor: string | null }) {
   let context: ReturnType<typeof authContext>;
   try { context = authContext(request); } catch {
     return Response.json({ message: "Account access is awaiting the studio’s authentication connection." }, { status: 503, headers: { "Cache-Control": "no-store" } });
@@ -63,18 +66,38 @@ export async function handleAuth(request: Request) {
     if (action === "profile" && request.method === "GET") {
       const result = await client.auth.getUser();
       if (result.error || !result.data.user?.email_confirmed_at) return reply({ message: "Please sign in." }, 401);
-      return reply({ email: result.data.user.email, profile: readProfile(result.data.user.user_metadata) });
+      return reply({ email: result.data.user.email, verified: true, profile: readProfile(result.data.user.user_metadata) });
+    }
+    const query = new URL(request.url).searchParams;
+    const next = safeAuthDestination(query.get("next"));
+    async function destination() {
+      const user = await identity(context);
+      if (!user) return "/login";
+      audit.actor = user.id;
+      if (user.founder) return user.mfa || user.localMfaBypass ? "/console" : "/login?mfa=1" + (next ? "&next=" + encodeURIComponent(next) : "");
+      const workspace = await client.rpc("account_workspace");
+      if (workspace.error) throw workspace.error;
+      if (!profileSchema.safeParse(user.profile).success) return "/space?tab=profile";
+      return next ?? "/space";
     }
     if (action === "callback" && request.method === "GET") {
       headers.set("Referrer-Policy", "no-referrer");
       const code = new URL(request.url).searchParams.get("code");
-      if (!code || code.length > 2048) {
+      const tokenHash = query.get("token_hash");
+      const recoveryLink = query.get("type") === "recovery" && !!tokenHash && /^[a-zA-Z0-9_-]{16,2048}$/.test(tokenHash);
+      if ((!code || code.length > 2048) && !recoveryLink) {
         headers.set("Location", "/login?verification=failed");
         return new Response(null, { status: 303, headers });
       }
-      const result = await client.auth.exchangeCodeForSession(code);
-      const recovery = "redirectType" in result.data && result.data.redirectType === "recovery";
-      headers.set("Location", result.error ? "/login?verification=failed" : recovery ? "/login?reset=1" : "/space");
+      const result = recoveryLink ? await client.auth.verifyOtp({ token_hash: tokenHash!, type: "recovery" }) : await client.auth.exchangeCodeForSession(code!);
+      const recovery = recoveryLink || "redirectType" in result.data && result.data.redirectType === "recovery";
+      if (!result.error && recovery) {
+        const account = await client.auth.getUser();
+        if (!account.data.user) throw new Error("Recovery session missing");
+        audit.actor = account.data.user.id;
+      recoveryCookie(request, headers, account.data.user.id);
+      }
+      headers.set("Location", result.error ? "/login?verification=failed" : recovery ? "/login?reset=1" + (next ? "&next=" + encodeURIComponent(next) : "") : await destination());
       return new Response(null, { status: 303, headers });
     }
     if (action === "intake" && request.method === "GET") {
@@ -109,6 +132,8 @@ export async function handleAuth(request: Request) {
     } finally { await reader.cancel(); reader.releaseLock(); }
     const body: unknown = JSON.parse(text + decoder.decode());
     if (action === "logout") {
+      try { const account = await client.auth.getUser(); if (!account.error) audit.actor = account.data.user?.id ?? null; } catch { /* Sign-out still proceeds. */ }
+      recoveryCookie(request, headers, null);
       const { error } = await client.auth.signOut();
       if (error) return reply({ message: "Sign out failed. Please retry." }, 503);
       return reply({ ok: true });
@@ -116,7 +141,7 @@ export async function handleAuth(request: Request) {
     if (action === "login" || action === "signup") {
       const value = credentials.parse(body);
       if (action === "signup" && value.password.length < 12) return reply({ message: "Use at least 12 characters." }, 400);
-      const registration = action === "signup" ? z.object({ profile: profileSchema, consent: z.literal(true) }).parse(body) : undefined;
+      const registration = action === "signup" ? z.object({ profile: profileSchema, consent: z.literal(true), confirmPassword: z.string() }).refine(input => input.confirmPassword === value.password, "The passwords do not match.").parse(body) : undefined;
       if (registration && usesBrevoOtp()) {
         try {
           const challenge = await issueBrevoOtp({ email: value.email, purpose: "signup", password: value.password, profile: registration.profile });
@@ -124,13 +149,13 @@ export async function handleAuth(request: Request) {
           return reply({ message: "Check your email for your Northfield verification code. It expires in 10 minutes." });
         } catch (error) { return reply({ message: error instanceof OtpLimitError ? error.message : "We couldn’t send your verification code. Please retry or sign in if you already have an account." }, error instanceof OtpLimitError ? 429 : 503); }
       }
-      const result = action === "login" ? await client.auth.signInWithPassword(value) : await client.auth.signUp({ ...value, options: { data: { ...registration!.profile, privacy_consent_at: new Date().toISOString() }, emailRedirectTo: origin + "/api/auth/callback" } });
+      const result = action === "login" ? await client.auth.signInWithPassword(value) : await client.auth.signUp({ ...value, options: { data: { ...registration!.profile, privacy_consent_at: new Date().toISOString() }, emailRedirectTo: origin + "/api/auth/callback" + (next ? "?next=" + encodeURIComponent(next) : "") } });
       if (result.error) return reply({ message: authMessage(result.error.code, result.error.status) }, result.error.status === 429 ? 429 : 400);
-      if (action === "signup" && result.data.session) return reply({ destination: "/space" });
+      if (action === "signup" && result.data.session) { await client.auth.signOut(); return reply({ message: "Verify your email before signing in." }, 403); }
       if (action === "signup") return reply({ message: "Open the verification link in your email in this browser. If your email contains a code, you can enter it below." });
       const user = await identity(context);
       if (!user) return reply({ message: "Verify your email before signing in." }, 403);
-      return reply({ destination: user.founder ? (user.mfa || user.localMfaBypass ? "/console" : "/login?mfa=1") : user.profile.full_name ? "/space" : "/space?tab=profile" });
+      return reply({ destination: await destination() });
     }
     if (action === "verify") {
       const value = z.object({ email: z.email(), token: z.string().regex(/^\d{6,8}$/), type: z.enum(["signup", "recovery"]) }).parse(body);
@@ -142,20 +167,26 @@ export async function handleAuth(request: Request) {
       }
       const { error } = await client.auth.verifyOtp({ ...value, type: challenge?.tokenType ?? value.type });
       if (!error && challenge) clearOtpChallenge(request, headers);
-      return error ? reply({ message: "The code is invalid or expired." }, 400) : reply({ destination: value.type === "recovery" ? "/login?reset=1" : "/space" });
+      if (error) return reply({ message: "The code is invalid or expired." }, 400);
+      if (value.type === "recovery") {
+        const account = await client.auth.getUser();
+        if (!account.data.user) return reply({ message: "Request a fresh recovery link." }, 400);
+        audit.actor = account.data.user.id;
+      recoveryCookie(request, headers, account.data.user.id);
+      }
+      return reply({ destination: value.type === "recovery" ? "/login?reset=1" : await destination() });
     }
     if (action === "recover") {
       const value = z.object({ email: z.email().max(160) }).parse(body);
       if (usesBrevoOtp()) {
         try {
-          const challenge = await issueBrevoOtp({ email: value.email.trim().toLowerCase(), purpose: "recovery" });
-          if (challenge) setOtpChallenge(request, headers, challenge);
-          return reply({ message: "If the account exists, check your email for a password reset code. Use it in this browser within 10 minutes." });
+          await issueRecoveryLink(value.email.trim().toLowerCase(), next);
+          return reply({ message: "If the account exists, check your email for a single-use password reset link.", recoveryLink: true });
         } catch (error) { return reply({ message: error instanceof OtpLimitError ? error.message : "We couldn’t send a reset code. Please retry later." }, error instanceof OtpLimitError ? 429 : 503); }
       }
-      const result = await client.auth.resetPasswordForEmail(value.email, { redirectTo: origin + "/api/auth/callback" });
+      const result = await client.auth.resetPasswordForEmail(value.email, { redirectTo: origin + "/api/auth/callback" + (next ? "?next=" + encodeURIComponent(next) : "") });
       if (result.error) return reply({ message: authMessage(result.error.code, result.error.status) }, result.error.status === 429 ? 429 : 400);
-      return reply({ message: "If the account exists, open the recovery link in your email in this browser. If it contains a code, enter it below." });
+      return reply({ message: "If the account exists, open the recovery link in your email in this browser." });
     }
     if (action === "resend") {
       const value = z.object({ email: z.string().trim().toLowerCase().max(160).pipe(z.email()) }).parse(body);
@@ -166,7 +197,7 @@ export async function handleAuth(request: Request) {
           return reply({ message: "If this account needs verification, a fresh code has been requested. Use the latest code." });
         } catch (error) { return reply({ message: error instanceof OtpLimitError ? error.message : "We couldn’t send a fresh code. Please retry later." }, error instanceof OtpLimitError ? 429 : 503); }
       }
-      const result = await client.auth.resend({ type: "signup", email: value.email, options: { emailRedirectTo: origin + "/api/auth/callback" } });
+      const result = await client.auth.resend({ type: "signup", email: value.email, options: { emailRedirectTo: origin + "/api/auth/callback" + (next ? "?next=" + encodeURIComponent(next) : "") } });
       if (result.error) return reply({ message: authMessage(result.error.code, result.error.status) }, result.error.status === 429 ? 429 : 400);
       return reply({ message: "If this account needs verification, a fresh confirmation email has been requested." });
     }
@@ -180,12 +211,19 @@ export async function handleAuth(request: Request) {
     }
     const user = await identity(context);
     if (!user) return reply({ message: "Please sign in." }, 401);
+    audit.actor = user.id;
     if (action === "password") {
-      const value = z.object({ password: z.string().min(12).max(128) }).parse(body);
-      const { error } = await client.auth.updateUser(value);
+      const value = z.object({ password: z.string().min(12).max(128), confirmPassword: z.string() }).refine(value => value.password === value.confirmPassword, "The passwords do not match.").parse(body);
+      const nonce = recoveryNonce(request, user.id);
+      if (!nonce) return reply({ message: "Request a fresh recovery link." }, 403);
+      const consumed = await client.rpc("consume_recovery", { p_nonce: nonce });
+      if (consumed.error || consumed.data !== true) return reply({ message: "Request a fresh recovery link." }, 403);
+      recoveryCookie(request, headers, null);
+      const { error } = await client.auth.updateUser({ password: value.password });
       if (error) return reply({ message: "Password update failed. Request a fresh recovery code." }, 400);
-      await client.auth.signOut({ scope: "global" });
-      return reply({ destination: "/login" });
+      const signedOut = await client.auth.signOut({ scope: "global" });
+      if (signedOut.error) return reply({ message: "Password changed. Session sign-out could not be confirmed. Please sign out and sign in again." }, 503);
+      return reply({ destination: "/login" + (next ? "?next=" + encodeURIComponent(next) : "") });
     }
     if (!user.founder) return reply({ message: "Access denied." }, 403);
     if (action === "mfa-setup") {
@@ -204,10 +242,23 @@ export async function handleAuth(request: Request) {
     if (action === "mfa") {
       const value = z.object({ factorId: z.uuid(), code: z.string().regex(/^\d{6}$/) }).parse(body);
       const result = await client.auth.mfa.challengeAndVerify(value);
-      return result.error ? reply({ message: "Check your authenticator code." }, 400) : reply({ destination: "/console" });
+      return result.error ? reply({ message: "Check your authenticator code." }, 400) : reply({ destination: next ?? "/console" });
     }
     return reply({ message: "Unknown action." }, 404);
   } catch (error) {
     return reply({ message: error instanceof z.ZodError ? error.issues[0]?.message ?? "Check the account details." : error instanceof SyntaxError ? "Check the account details." : "Account access is temporarily unavailable." }, error instanceof z.ZodError || error instanceof SyntaxError ? 400 : 503);
   }
+}
+
+export async function handleAuth(request: Request) {
+  const audit: { actor: string | null } = { actor: null };
+  const response = await handleAuthCore(request, audit);
+  const action = new URL(request.url).pathname.split("/").pop() ?? "";
+  if ((request.method === "POST" || (action === "callback" && request.method === "GET")) && ["login", "signup", "verify", "callback", "recover", "resend", "password", "logout", "mfa", "mfa-setup"].includes(action)) {
+    const result = response.status >= 500 ? "error" : response.status >= 400 || response.headers.get("Location")?.includes("verification=failed") ? "rejected" : "accepted";
+    let state: "saved" | "unavailable" = "unavailable";
+    try { state = await recordAuthActivity({ action, result, actor: result === "accepted" ? audit.actor : null, correlation: crypto.randomUUID() }); } catch { /* The authentication outcome remains authoritative. */ }
+    response.headers.set("X-Northfield-Activity", state);
+  }
+  return response;
 }

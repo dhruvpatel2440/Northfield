@@ -2,6 +2,16 @@
 
 Implemented from development-prompts/modules/09-communications-and-meetings.md. The existing Client Space and Founder Console themes are unchanged.
 
+## Current update — Module 09, 17 December 2026
+
+Implementation/local acceptance is complete. Owner file 32 metadata passed; file 31 is inferred applied. Two legacy meetings are retained and zero invitations is expected. No repeat SQL or cleanup is needed. Deployed signed-in/provider acceptance remains separate and pending. [Complete report](../northfield-updates/MODULE-09-IMPLEMENTATION-REPORT.md) and [owner SQL steps/expected results](../manual-sql/MEETING-INVITATIONS.md). This section supersedes the historical public booking and email-only ownership description below; don't replay historical migrations.
+
+Client Space Book a call opens an embedded retained panel; public authenticated booking handoff opens the same form. Verified profile/primary workspace supply identity; recipient is an existing trusted studio UUID. Founder Invite client selects a trusted primary/sole-workspace verified client. New invitations use participant UUIDs, optional scope-checked project, agenda, future whole-minute IST inputs and 15–120 minute duration. Creation is pending, not a confirmed slot. Only the required participant accepts/declines; either actual participant proposes another time or cancels with reason. Founder moderation remains MFA protected.
+
+Accept the exact proposed window first, then a founder confirms separately with a manually created valid Google Meet URL. Proposed reschedules retain the existing confirmed interval until accepted and separately rescheduled. Initial decline closes an invitation; reschedule decline retains the confirmed window. The existing studio lock plus interval exclusion constraint block confirmed overlaps. Existing management, completion, private notes, explicit shared publication, legacy verified-email bookings and request-change remain supported.
+
+No private notes/unpublished summary/pending Meet link reaches client JSON. Outbox events reuse current transport and suppress stale invitation/schedule versions. No provider/cloud configuration or real test mail was performed. Current local evidence: 342 passing tests/67 files, typecheck/lint/build passed, built-browser two-way flows and 15 zero-overflow responsive checks. See report for limits and evidence. Module 10 is not begun.
+
 ## Use
 
 1. Submit `/book` with a preferred date/time and consent. This creates a private hosted intake record and a meeting request in one transaction. A receipt explicitly says the booking is awaiting confirmation; a separate notification alerts the founder.

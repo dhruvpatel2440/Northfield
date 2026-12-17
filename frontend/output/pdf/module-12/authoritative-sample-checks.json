@@ -1,0 +1,315 @@
+[
+  {
+    "kind": "invoice",
+    "sha256": "1ff6790fd064e05bdef0684de2f9e4e1a947b21130df8463a0c7cac3e0611652",
+    "pages": 1,
+    "source": {
+      "id": "5fdd4c05-c473-81a0-801c-f1e4940072aa",
+      "kind": "invoice",
+      "term": null,
+      "number": "NF-00000001-INV-v1",
+      "refund": null,
+      "status": "issued",
+      "invoice": {
+        "id": "c4f0e85a-2e50-435b-b88d-34c7cf3b4c67",
+        "kind": "market",
+        "lines": [
+          {
+            "terms": "SYNTHETIC TEST license: one buyer, no redistribution.",
+            "title": "Café Collection",
+            "amount_paise": 29900,
+            "license_version": "test-v1"
+          }
+        ],
+        "due_at": "2026-12-24T08:41:11.734+00:00",
+        "issuer": {
+          "brand": "Northfield Studio",
+          "gstin": null,
+          "payee": "Dhruv Khirsariya",
+          "address": null,
+          "compliance": "pending",
+          "legal_name": null
+        },
+        "legacy": false,
+        "number": "NF-00000001",
+        "billing": {
+          "city": "Surat",
+          "email": "buyer@example.com",
+          "phone": "+919999999999",
+          "full_name": "SYNTHETIC TEST Élodie Иванова ધ્રુવ",
+          "business_name": "Synthetic test studio"
+        },
+        "contract": null,
+        "currency": "INR",
+        "issued_at": "2026-12-17T08:41:11.734+00:00",
+        "amount_paise": 29900,
+        "billing_retained": true
+      },
+      "payment": null,
+      "issued_at": "2026-12-17T08:41:11.734+00:00",
+      "paid_paise": 0,
+      "source_mode": "captured",
+      "refund_paise": 0,
+      "remaining_paise": 29900,
+      "renderer_version": "northfield-v1",
+      "document_amount_paise": 29900
+    }
+  },
+  {
+    "kind": "receipt",
+    "sha256": "89ad97eccbb5efca5d1d0ecb5c580792475c0c25cbc7419cdcbad096c1472374",
+    "pages": 2,
+    "source": {
+      "id": "65624cac-8734-8100-8b27-251021fa5cce",
+      "kind": "receipt",
+      "term": null,
+      "number": "NF-00000001-PAY-v1",
+      "refund": null,
+      "status": "paid",
+      "invoice": {
+        "id": "c4f0e85a-2e50-435b-b88d-34c7cf3b4c67",
+        "kind": "market",
+        "lines": [
+          {
+            "terms": "SYNTHETIC TEST license: one buyer, no redistribution.",
+            "title": "Café Collection",
+            "amount_paise": 29900,
+            "license_version": "test-v1"
+          }
+        ],
+        "due_at": "2026-12-24T08:41:11.734+00:00",
+        "issuer": {
+          "brand": "Northfield Studio",
+          "gstin": null,
+          "payee": "Dhruv Khirsariya",
+          "address": null,
+          "compliance": "pending",
+          "legal_name": null
+        },
+        "legacy": false,
+        "number": "NF-00000001",
+        "billing": {
+          "city": "Surat",
+          "email": "buyer@example.com",
+          "phone": "+919999999999",
+          "full_name": "SYNTHETIC TEST Élodie Иванова ધ્રુવ",
+          "business_name": "Synthetic test studio"
+        },
+        "contract": null,
+        "currency": "INR",
+        "issued_at": "2026-12-17T08:41:11.734+00:00",
+        "amount_paise": 29900,
+        "billing_retained": true
+      },
+      "payment": {
+        "bank_date": "2026-12-17",
+        "verified_at": "2026-12-17T08:41:12.2+00:00",
+        "reference_masked": "****0001"
+      },
+      "issued_at": "2026-12-17T08:41:12.2+00:00",
+      "paid_paise": 29900,
+      "source_mode": "captured",
+      "refund_paise": 0,
+      "remaining_paise": 0,
+      "renderer_version": "northfield-v1",
+      "document_amount_paise": 29900
+    }
+  },
+  {
+    "kind": "template",
+    "sha256": "4e4cd8479124d04fd5b555b734ba0c03ef7344f86d672f34fd1f234b6a8ffdae",
+    "pages": 2,
+    "source": {
+      "id": "3f387c17-8a07-85dc-8be2-ea4008860818",
+      "kind": "template",
+      "term": null,
+      "number": "NF-00000001-TPL-v1",
+      "refund": null,
+      "status": "paid",
+      "invoice": {
+        "id": "c4f0e85a-2e50-435b-b88d-34c7cf3b4c67",
+        "kind": "market",
+        "lines": [
+          {
+            "terms": "SYNTHETIC TEST license: one buyer, no redistribution.",
+            "title": "Café Collection",
+            "amount_paise": 29900,
+            "license_version": "test-v1"
+          }
+        ],
+        "due_at": "2026-12-24T08:41:11.734+00:00",
+        "issuer": {
+          "brand": "Northfield Studio",
+          "gstin": null,
+          "payee": "Dhruv Khirsariya",
+          "address": null,
+          "compliance": "pending",
+          "legal_name": null
+        },
+        "legacy": false,
+        "number": "NF-00000001",
+        "billing": {
+          "city": "Surat",
+          "email": "buyer@example.com",
+          "phone": "+919999999999",
+          "full_name": "SYNTHETIC TEST Élodie Иванова ધ્રુવ",
+          "business_name": "Synthetic test studio"
+        },
+        "contract": null,
+        "currency": "INR",
+        "issued_at": "2026-12-17T08:41:11.734+00:00",
+        "amount_paise": 29900,
+        "billing_retained": true
+      },
+      "payment": {
+        "bank_date": "2026-12-17",
+        "verified_at": "2026-12-17T08:41:12.2+00:00",
+        "reference_masked": "****0001"
+      },
+      "issued_at": "2026-12-17T08:41:12.2+00:00",
+      "paid_paise": 29900,
+      "source_mode": "captured",
+      "refund_paise": 0,
+      "remaining_paise": 0,
+      "renderer_version": "northfield-v1",
+      "document_amount_paise": 29900
+    }
+  },
+  {
+    "kind": "subscription",
+    "sha256": "2c1bc31660623172139a00322756a619b79417be3bcd11dc3fc4b51a7aa91c08",
+    "pages": 2,
+    "source": {
+      "id": "6875491f-b867-87d4-82af-ac1cc387e5da",
+      "kind": "subscription",
+      "term": {
+        "end": "2027-01-17T08:41:12.594+00:00",
+        "start": "2026-12-17T08:41:12.594+00:00"
+      },
+      "number": "NF-00000002-CARE-v1",
+      "refund": null,
+      "status": "term_confirmed",
+      "invoice": {
+        "id": "7429b7f8-4b43-4428-9376-602a6192e0ed",
+        "kind": "subscription",
+        "lines": [
+          {
+            "terms": "Manual renewal only; no automatic debit. Renewal invoice and reminder 7 days before paid-through date, with further reminders 3 days before and when due. Seven-day grace period. Early renewals extend the paid-through date; payments within grace maintain continuity; later renewals start on approval. Monthly/yearly periods preserve the billing day where possible in India time. Cancellation takes effect at the paid-through date. Website setup is quoted separately. Plan expiry does not automatically take a website offline. Refunds require independent reconciliation and do not automatically alter a paid care term.",
+            "title": "Starter · monthly care",
+            "amount_paise": 49900,
+            "license_version": null
+          }
+        ],
+        "due_at": "2026-12-24T08:41:12.486+00:00",
+        "issuer": {
+          "brand": "Northfield Studio",
+          "gstin": null,
+          "payee": "Dhruv Khirsariya",
+          "address": null,
+          "compliance": "pending",
+          "legal_name": null
+        },
+        "legacy": false,
+        "number": "NF-00000002",
+        "billing": {
+          "city": "Surat",
+          "email": "buyer@example.com",
+          "phone": "+919999999999",
+          "full_name": "SYNTHETIC TEST Élodie Иванова ધ્રુવ",
+          "business_name": "Synthetic test studio"
+        },
+        "contract": {
+          "terms": "Manual renewal only; no automatic debit. Renewal invoice and reminder 7 days before paid-through date, with further reminders 3 days before and when due. Seven-day grace period. Early renewals extend the paid-through date; payments within grace maintain continuity; later renewals start on approval. Monthly/yearly periods preserve the billing day where possible in India time. Cancellation takes effect at the paid-through date. Website setup is quoted separately. Plan expiry does not automatically take a website offline. Refunds require independent reconciliation and do not automatically alter a paid care term.",
+          "features": [
+            "One website page",
+            "Contact or WhatsApp link",
+            "Basic maintenance",
+            "One minor update per month"
+          ],
+          "plan_name": "Starter",
+          "policy_version": "care-v1",
+          "interval_months": 1
+        },
+        "currency": "INR",
+        "issued_at": "2026-12-17T08:41:12.486+00:00",
+        "amount_paise": 49900,
+        "billing_retained": true
+      },
+      "payment": {
+        "bank_date": "2026-12-17",
+        "verified_at": "2026-12-17T08:41:12.594+00:00",
+        "reference_masked": "****T003"
+      },
+      "issued_at": "2026-12-17T08:41:12.594+00:00",
+      "paid_paise": 49900,
+      "source_mode": "captured",
+      "refund_paise": 0,
+      "remaining_paise": 0,
+      "renderer_version": "northfield-v1",
+      "document_amount_paise": 49900
+    }
+  },
+  {
+    "kind": "refund",
+    "sha256": "b7193688cfa9f26e6e6fc56a70467355a653c52752dbec767ddc87832fdaa2af",
+    "pages": 2,
+    "source": {
+      "id": "f31811bc-ad9e-8fa6-82e6-6fb421727b74",
+      "kind": "refund",
+      "term": null,
+      "number": "NF-00000001-REF-a817d75df3af441a9a9bafea1bdf1be0",
+      "refund": {
+        "date": "2026-12-17",
+        "reference_masked": "****0002"
+      },
+      "status": "refund_recorded",
+      "invoice": {
+        "id": "c4f0e85a-2e50-435b-b88d-34c7cf3b4c67",
+        "kind": "market",
+        "lines": [
+          {
+            "terms": "SYNTHETIC TEST license: one buyer, no redistribution.",
+            "title": "Café Collection",
+            "amount_paise": 29900,
+            "license_version": "test-v1"
+          }
+        ],
+        "due_at": "2026-12-24T08:41:11.734+00:00",
+        "issuer": {
+          "brand": "Northfield Studio",
+          "gstin": null,
+          "payee": "Dhruv Khirsariya",
+          "address": null,
+          "compliance": "pending",
+          "legal_name": null
+        },
+        "legacy": false,
+        "number": "NF-00000001",
+        "billing": {
+          "city": "Surat",
+          "email": "buyer@example.com",
+          "phone": "+919999999999",
+          "full_name": "SYNTHETIC TEST Élodie Иванова ધ્રુવ",
+          "business_name": "Synthetic test studio"
+        },
+        "contract": null,
+        "currency": "INR",
+        "issued_at": "2026-12-17T08:41:11.734+00:00",
+        "amount_paise": 29900,
+        "billing_retained": true
+      },
+      "payment": {
+        "bank_date": "2026-12-17",
+        "verified_at": "2026-12-17T08:41:12.2+00:00",
+        "reference_masked": "****0001"
+      },
+      "issued_at": "2026-12-17T08:41:12.331+00:00",
+      "paid_paise": 29900,
+      "source_mode": "captured",
+      "refund_paise": 29900,
+      "remaining_paise": 0,
+      "renderer_version": "northfield-v1",
+      "document_amount_paise": 29900
+    }
+  }
+]

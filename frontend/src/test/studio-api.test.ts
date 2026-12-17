@@ -11,7 +11,7 @@ vi.mock("../lib/auth.server", () => ({
     }),
   }),
 }));
-import { handleStudio, publicPortfolio } from "../lib/studio.server";
+import { handleStudio, publicPortfolio, publicMarket } from "../lib/studio.server";
 import { caseStudies } from "../lib/mock/data";
 const org = crypto.randomUUID();
 const body = {
@@ -104,4 +104,17 @@ test("public content uses only the publishable capability and never falls back t
   await expect(publicPortfolio()).rejects.toThrow(
     "Published work is temporarily unavailable",
   );
+});
+
+test("configured product catalog failure cannot resurrect static products", async () => {
+  vi.stubEnv("SUPABASE_URL", "https://synthetic.supabase.co");
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "synthetic-publishable");
+  vi.stubEnv("SUPABASE_SECRET_KEY", "synthetic-server-secret");
+  const fetcher = vi.fn().mockResolvedValue(Response.json([], { status: 200 }));
+  vi.stubGlobal("fetch", fetcher);
+  expect(await publicMarket()).toEqual([]);
+  expect(fetcher.mock.calls[0]?.[1].headers.apikey).toBe("synthetic-publishable");
+  expect(JSON.stringify(fetcher.mock.calls)).not.toContain("synthetic-server-secret");
+  fetcher.mockResolvedValueOnce(Response.json({ message: "Unavailable" }, { status: 503 }));
+  await expect(publicMarket()).rejects.toThrow("Published templates are temporarily unavailable");
 });

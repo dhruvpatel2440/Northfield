@@ -1,0 +1,25 @@
+-- Read only. Run after file 23 commits. No private contact/reference/path values are returned.
+select jsonb_build_object(
+ 'invoice_snapshot_column',exists(select 1 from information_schema.columns where table_schema='northfield_private' and table_name='billing_invoices' and column_name='billing_snapshot'),
+ 'operation_context_column',exists(select 1 from information_schema.columns where table_schema='northfield_private' and table_name='billing_operations' and column_name='checkout_billing'),
+ 'proof_table_rls',(select relrowsecurity from pg_class where oid='northfield_private.billing_proofs'::regclass),
+ 'direct_proof_read',has_table_privilege('authenticated','northfield_private.billing_proofs','SELECT'),
+ 'direct_proof_write',has_table_privilege('authenticated','northfield_private.billing_proofs','INSERT'),
+ 'anonymous_billing_action',has_function_privilege('anon','public.billing_action(text,uuid,uuid,jsonb,uuid)','execute'),
+ 'authenticated_billing_action',has_function_privilege('authenticated','public.billing_action(text,uuid,uuid,jsonb,uuid)','execute'),
+ 'anonymous_billing_read',has_function_privilege('anon','public.billing_read(boolean,uuid,uuid)','execute'),
+ 'preserved_boundary_execution',(select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='northfield_private' and p.proname in ('module05_billing_action','module05_billing_read') and (has_function_privilege('authenticated',p.oid,'execute') or has_function_privilege('service_role',p.oid,'execute'))),
+ 'snapshot_trigger',(select tgenabled from pg_trigger where tgrelid='northfield_private.billing_invoices'::regclass and tgname='freeze_invoice_billing'),
+ 'proof_invoice_fk',exists(select 1 from pg_constraint where conrelid='northfield_private.billing_attempts'::regclass and conname='billing_attempt_proof_invoice' and contype='f'),
+ 'evidence_constraint',exists(select 1 from pg_constraint where conrelid='northfield_private.billing_attempts'::regclass and conname='billing_attempt_evidence' and contype='c'),
+ 'proof_bucket_private',(select not public from storage.buckets where id='northfield-payment-proofs'),
+ 'proof_file_limit',(select file_size_limit from storage.buckets where id='northfield-payment-proofs'),
+ 'proof_mime_types',(select allowed_mime_types from storage.buckets where id='northfield-payment-proofs'),
+ 'restrictive_proof_policy',(select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname='northfield_payment_proof_server_only' and permissive='RESTRICTIVE'),
+ 'cross_invoice_evidence',(select count(*) from northfield_private.billing_attempts a join northfield_private.billing_proofs p on p.id=a.proof_id where p.invoice_id<>a.invoice_id),
+ 'invalid_evidence',(select count(*) from northfield_private.billing_attempts where reference is null and proof_id is null),
+ 'linked_deleted_proofs',(select count(*) from northfield_private.billing_proofs p where p.deleted_at is not null and exists(select 1 from northfield_private.billing_attempts a where a.proof_id=p.id)),
+ 'legacy_unsnapshotted_invoices',(select count(*) from northfield_private.billing_invoices where billing_snapshot='{}'),
+ 'screenshot_only_attempts',(select count(*) from northfield_private.billing_attempts where reference is null and proof_id is not null),
+ 'functions',(select jsonb_agg(jsonb_build_object('name',p.proname,'security_definer',p.prosecdef,'configuration',p.proconfig)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('billing_read','billing_action'))
+) as northfield_shared_payment_check;
