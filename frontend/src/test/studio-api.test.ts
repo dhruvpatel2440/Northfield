@@ -54,22 +54,9 @@ test("studio operations require founder MFA, same origin, explicit types and bou
   ).toBe(413);
   expect(mock.rpc).not.toHaveBeenCalled();
 });
-test("client analytics use the authenticated client and scoped RPC, and founder mutations retain version and retry identity", async () => {
-  mock.identity.mockResolvedValueOnce({ id: org, founder: false });
-  mock.rpc.mockResolvedValueOnce({
-    data: { status: "ok", rows: [] },
-    error: null,
-  });
-  expect(
-    (
-      await handleStudio(
-        new Request(
-          "https://northfield.test/api/site-metrics?organization=" + org,
-        ),
-      )
-    ).status,
-  ).toBe(200);
-  expect(mock.rpc).toHaveBeenCalledWith("site_metrics", { p_org: org });
+test("retired analytics cannot query the database; remaining founder writes retain version and retry identity", async () => {
+  expect((await handleStudio(new Request("https://northfield.test/api/site-metrics?organization="+org))).status).toBe(410);
+  expect(mock.rpc).not.toHaveBeenCalled();
   expect((await handleStudio(post())).status).toBe(200);
   expect(mock.rpc).toHaveBeenCalledWith(
     "studio_action",
@@ -117,4 +104,9 @@ test("configured product catalog failure cannot resurrect static products", asyn
   expect(JSON.stringify(fetcher.mock.calls)).not.toContain("synthetic-server-secret");
   fetcher.mockResolvedValueOnce(Response.json({ message: "Unavailable" }, { status: 503 }));
   await expect(publicMarket()).rejects.toThrow("Published templates are temporarily unavailable");
+});
+
+test("rejects the removed analytics action before any database mutation", async () => {
+ expect((await handleStudio(post({ action:"analytics", revision:0, requestKey:crypto.randomUUID(), website:org, organization:org }))).status).toBe(400);
+ expect(mock.rpc).not.toHaveBeenCalled();
 });

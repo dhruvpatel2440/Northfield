@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Building2, CircleHelp, ClipboardCheck, FolderKanban, Globe } from "lucide-react";
+import { ArrowUpRight, Building2, CircleHelp, ClipboardCheck, FolderKanban } from "lucide-react";
 import { FinanceBento } from "@/components/ui/finance-bento";
 import type { FounderData } from "@/lib/founder-contract";
 import type { SpaceData } from "@/lib/space-contract";
@@ -51,8 +51,8 @@ export function WorkspaceOverview(props: OverviewProps) {
           label: "Organisations", value: props.data.organizations.length, icon: Building2, tone: "neutral",
           link: <Link to="/console" search={{ tab: "organizations" }} className="finance-bento-link" aria-label="Open organisations"><ArrowUpRight size={18} aria-hidden /></Link>,
         } : {
-          label: "Shared websites", value: props.data.websites.length, icon: Globe, tone: "neutral",
-          link: <Link to="/space" search={{ tab: "websites" }} className="finance-bento-link" aria-label="Open shared websites"><ArrowUpRight size={18} aria-hidden /></Link>,
+          label: "Completed projects", value: props.data.projects.filter(project => project.status === "complete").length, icon: ClipboardCheck, tone: "neutral",
+          link: <Link to="/space" search={{ tab: "projects" }} className="finance-bento-link" aria-label="Open completed projects"><ArrowUpRight size={18} aria-hidden /></Link>,
         },
       ]}
     >
@@ -69,7 +69,7 @@ export function WorkspaceOverview(props: OverviewProps) {
             )}
             {workspace === "founder"
               ? <Link to="/console" search={{ tab: "organizations" }}><span>Manage clients and access</span><ArrowUpRight size={17} aria-hidden /></Link>
-              : <Link to="/space" search={{ tab: "files" }}><span>Open shared files</span><ArrowUpRight size={17} aria-hidden /></Link>}
+              : <Link to="/space" search={{ tab: "projects" }}><span>View projects and deliverables</span><ArrowUpRight size={17} aria-hidden /></Link>}
             <Link to={to} search={{ tab: "billing" }}>
               <span>{workspace === "founder" ? "Review payment submissions" : "View billing and invoices"}</span>
               <ArrowUpRight size={17} aria-hidden />

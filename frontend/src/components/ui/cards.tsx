@@ -9,6 +9,7 @@ export interface CardItem {
   imageUrl?: string;
   artwork?: ReactNode;
   href: string;
+  onSelect?: (() => void) | undefined;
 }
 
 export interface HoverRevealCardsProps {
@@ -26,6 +27,7 @@ export default function HoverRevealCards({ items, className, cardClassName }: Ho
     }} onKeyDown={(event) => { if (event.key === "Escape") setActive(null); }}>
     {items.map((item) => <li key={item.id} data-highlighted={active === item.id}>
       <a href={item.href} className={cn("hover-reveal-card", cardClassName)}
+        onClick={(event) => { if (item.onSelect) { event.preventDefault(); item.onSelect(); } }}
         onPointerEnter={(event) => { if (event.pointerType === "mouse") setActive(item.id); }}
         onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setActive(item.id); }}>
         <div className="hover-reveal-art" aria-hidden="true">

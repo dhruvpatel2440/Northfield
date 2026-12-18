@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUpRight, Check, Files, FolderKanban, Globe, MessageSquare, Palette } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DiaText } from "@/components/ui/dia-text";
-import { responsiveImage } from "@/lib/responsive-image";
 import { PreviewMotion } from "@/components/ui/preview-motion";
 
 const headlineColors = ["#a182ba", "#d59b72", "#badc43", "#c8d8f0", "#597ea9"];
@@ -84,12 +83,12 @@ export function FlooLandingScroll() {
               {previewMilestones.map(({ label }, index) => <button type="button" key={label} aria-pressed={milestone === index} aria-controls="sky-milestone-description" onClick={() => setSelectedMilestone(index)}><i aria-hidden>{index < milestone ? <Check size={14} /> : <span className="sky-milestone-dot" />}</i>{label}</button>)}
             </div>
             <p id="sky-milestone-description" className="sky-milestone-description" role="status">{activeMilestone.description}</p>
-            <Link to="/work/$slug" params={{ slug: "ember-and-oat-cafe-menu" }} className="sky-preview-art" aria-label="View Ember & Oat project"><img src="/media/ember-and-oat.webp" {...responsiveImage("/media/ember-and-oat.webp", "(max-width: 639px) 90vw, 390px")} width={1440} height={960} decoding="async" alt="Ember & Oat concept café website on a phone" /><span className="sky-art-link">View project <ArrowUpRight size={15} aria-hidden /></span></Link>
+            <Link to="/work" search={{}} className="sky-preview-art" aria-label="View Northfield portfolio"><img src="/media/canva-work/canva-shop-festival-1-1.webp" decoding="async" alt="Seasonal Canva posters from the Northfield portfolio" /><span className="sky-art-link">View portfolio <ArrowUpRight size={15} aria-hidden /></span></Link>
           </div>
           <div className="sky-preview-conversation">
-            <Link to="/space" search={{ tab: "communications" }} className="sky-preview-bubble"><MessageSquare size={16} aria-hidden /><strong>A place for your ideas.</strong><p>Share feedback, follow milestones and keep every file close.</p><span className="sky-preview-action">Open conversations <ArrowUpRight size={15} aria-hidden /></span></Link>
+            <Link to="/space" search={{ tab: "projects" }} className="sky-preview-bubble"><MessageSquare size={16} aria-hidden /><strong>A place for your ideas.</strong><p>Share feedback, follow milestones and keep every file close.</p><span className="sky-preview-action">Open project updates <ArrowUpRight size={15} aria-hidden /></span></Link>
             {milestone > 0 && <p key={milestone} className="sky-story-reply"><Check size={16} aria-hidden />{milestone === 1 ? "The café menu draft is ready for feedback." : "Final artwork and handoff notes are ready."}</p>}
-            <Link to="/space" search={{ tab: "files" }} className="sky-preview-files"><Files size={17} aria-hidden /><div><strong>Everything in one place</strong><span>Open project files <ArrowUpRight size={14} aria-hidden /></span></div></Link>
+            <Link to="/space" search={{ tab: "projects" }} className="sky-preview-files"><Files size={17} aria-hidden /><div><strong>Everything in one place</strong><span>Open project files <ArrowUpRight size={14} aria-hidden /></span></div></Link>
             <Link to="/space" search={{}} className="sky-space-link">Explore Client Space <ArrowUpRight size={15} aria-hidden /></Link>
           </div>
         </div>

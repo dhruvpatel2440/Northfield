@@ -7,7 +7,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import {
-  ClientAnalytics,
   StudioOperations,
 } from "../components/app/StudioOperations";
 afterEach(() => {
@@ -71,46 +70,4 @@ test("intake settings retain draft state across refresh and require review befor
       "This record changed. Your draft is preserved; review the current record before continuing.",
     ),
   ).toBeInTheDocument();
-});
-test("client analytics show an honest unconfigured state and the measured source and range when shared", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi
-      .fn()
-      .mockResolvedValueOnce(
-        Response.json({
-          rows: [{ website_id: "site", title: "Café site", measurement: null }],
-        }),
-      )
-      .mockResolvedValueOnce(
-        Response.json({
-          rows: [
-            {
-              website_id: "second",
-              title: "Retail site",
-              measurement: {
-                source: "Permitted aggregate export",
-                starts_on: "2026-01-01",
-                ends_on: "2026-01-31",
-                visitors: 42,
-                pageviews: 81,
-                updated_at: "2026-02-01T00:00:00Z",
-              },
-            },
-          ],
-        }),
-      ),
-  );
-  const { rerender } = render(<ClientAnalytics organization="first" />);
-  expect(
-    await screen.findByText(
-      "No approved measurements have been shared for this website yet.",
-    ),
-  ).toBeInTheDocument();
-  rerender(<ClientAnalytics key="second" organization="second" />);
-  expect(
-    await screen.findByText(/Permitted aggregate export/),
-  ).toBeInTheDocument();
-  expect(screen.getByText("42")).toBeInTheDocument();
-  expect(screen.getByText(/2026-01-01 to 2026-01-31/)).toBeInTheDocument();
 });

@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
-  identity: vi.fn(), rpc: vi.fn(), order: vi.fn(), select: vi.fn(),
+  identity: vi.fn(), rpc: vi.fn(), order: vi.fn(), select: vi.fn(), from: vi.fn(),
 }));
 vi.mock("../lib/auth.server", () => ({
   identity: mocks.identity,
   authContext: () => ({
     headers: new Headers({ "Cache-Control": "private, no-store" }),
-    client: { rpc: mocks.rpc, from: () => ({ select: mocks.select }) },
+    client: { rpc: mocks.rpc, from: mocks.from },
   }),
 }));
 import { handleSpace } from "../lib/space.server";
@@ -22,6 +22,7 @@ beforeEach(() => {
     if (name === "subscription_workspace") return { data: { status: "ok", rows: [] }, error: null };
     return { data: { status: "denied" }, error: null };
   });
+  mocks.from.mockReturnValue({ select: mocks.select });
   mocks.order.mockResolvedValue({ data: [{ id: a, name: "Workspace A" }, { id: b, name: "Workspace B" }], error: null });
   mocks.select.mockReturnValue({
     order: mocks.order,
@@ -52,4 +53,11 @@ it("denies guests before querying any records", async () => {
   mocks.identity.mockResolvedValue(null);
   expect((await handleSpace(new Request("https://studio.test/api/space"))).status).toBe(401);
   expect(mocks.select).not.toHaveBeenCalled();
+});
+
+it("loads remaining project workflows without querying the removed websites table", async () => {
+ expect((await handleSpace(new Request("https://studio.test/api/space"))).status).toBe(200);
+ expect(mocks.from).not.toHaveBeenCalledWith("space_websites");
+ expect(mocks.from).toHaveBeenCalledWith("space_projects");
+ expect(mocks.from).toHaveBeenCalledWith("space_updates");
 });

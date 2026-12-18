@@ -30,7 +30,6 @@ export async function handleSpace(request: Request) {
         projects: ["space_projects", "id,title,scope,revision,status,due_date,preview_url", "created_at"],
         milestones: ["space_milestones", "id,project_id,title,due_date,completed", "position"],
         updates: ["space_updates", "id,project_id,body,revision,created_at", "created_at"],
-        websites: ["space_websites", "id,title,live_url,preview_url,domain_status,hosting_status,renewal_date", "title"],
         feedback: ["space_feedback", "id,project_id,revision,body,created_at", "created_at"],
         approvals: ["space_approvals", "id,project_id,revision,created_at", "created_at"],
         tickets: ["space_tickets", "id,title,body,status,created_at,care_capability", "created_at"],

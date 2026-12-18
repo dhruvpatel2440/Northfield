@@ -16,9 +16,16 @@ if (process.env["NODE_ENV"] === "development" && process.env["NORTHFIELD_LOCAL_M
   process.env["NORTHFIELD_RUNTIME"] = "local";
 }
 
+const nitroOptions = {
+    preset: process.env["VERCEL"] === "1" ? "vercel" : "node-server",
+    // Retain PDFKit package-relative font/trie files in serverless builds.
+    rollupConfig: { external: ["pdfkit"] },
+    traceDeps: ["pdfkit*"],
+  };
+
 export default defineConfig({
   vite: { ssr: { external: ["pdfkit"] } },
-  nitro: { preset: "node-server" },
+  nitro: nitroOptions,
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

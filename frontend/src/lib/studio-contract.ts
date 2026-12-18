@@ -80,57 +80,17 @@ export const studioAction = z.discriminatedUnion("action", [
     accepting_briefs: z.boolean(),
     reason: z.string().trim().min(5).max(500),
   }),
-  z
-    .strictObject({
-      ...retry,
-      action: z.literal("analytics"),
-      website: z.uuid(),
-      organization: z.uuid(),
-      source: z.string().trim().min(3).max(160),
-      permission: z.string().trim().min(20).max(1000),
-      starts_on: z.iso.date(),
-      ends_on: z.iso.date(),
-      visitors: z.number().int().min(0).max(2147483647),
-      pageviews: z.number().int().min(0).max(2147483647),
-      published: z.boolean(),
-    })
-    .refine(
-      (value) =>
-        value.ends_on >= value.starts_on &&
-        value.ends_on <= new Date().toISOString().slice(0, 10),
-      "Use an elapsed measurement range with end on or after start.",
-    ),
 ]);
-export type PublicCaseStudy = CaseStudy & { cover_url?: string };
+export type PublicCaseStudy = Omit<CaseStudy, "sector"> & { sector: string; cover_url?: string; liveUrl?: string };
 export type PortfolioRecord = {
   content: z.infer<typeof portfolioContent>;
   published: boolean;
   rights_note: string;
   revision: number;
 };
-export type SiteMetric = {
-  website_id: string;
-  organization_id: string;
-  source: string;
-  starts_on: string;
-  ends_on: string;
-  visitors: number;
-  pageviews: number;
-  published: boolean;
-  revision: number;
-  updated_at: string;
-};
 export type StudioData = {
   portfolio: PortfolioRecord[];
   settings: { accepting_briefs: boolean; revision: number };
-  websites: {
-    id: string;
-    title: string;
-    organization_id: string;
-    published: boolean;
-  }[];
-  organizations: { id: string; name: string }[];
-  analytics: (SiteMetric & { permission: string })[];
   reporting: {
     active_clients: number;
     open_leads: number;

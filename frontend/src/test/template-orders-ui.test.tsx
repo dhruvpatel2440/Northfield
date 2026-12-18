@@ -27,21 +27,6 @@ vi.mock("@tanstack/react-router", () => ({
     </a>
   ),
 }));
-vi.mock("../components/site/TemplateRevealCards", () => ({
-  TemplateRevealCards: ({
-    products,
-  }: {
-    products: { slug: string; name: string }[];
-  }) => (
-    <div>
-      {products.map((item) => (
-        <a key={item.slug} href={"/market/" + item.slug}>
-          {item.name}
-        </a>
-      ))}
-    </div>
-  ),
-}));
 vi.mock("../components/ui/heading-reveal", () => ({
   HeadingReveal: ({ text }: { text: string }) => <span>{text}</span>,
 }));
@@ -207,7 +192,11 @@ it("offers browse, cart and history within existing panels and retains filters a
     ),
   );
   render(<TemplateOrders />);
-  await screen.findByText(product.title);
+  const pack = await screen.findByRole("link", { name: new RegExp(product.title) });
+  expect(fireEvent.click(pack)).toBe(false);
+  expect(screen.getByText(/License v1/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Add to cart" })).toBeInTheDocument();
+  expect(mocks.navigate).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("Search templates"), {
     target: { value: "Local" },
   });

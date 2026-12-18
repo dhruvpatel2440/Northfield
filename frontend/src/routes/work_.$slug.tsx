@@ -12,7 +12,7 @@ export const Route = createFileRoute("/work_/$slug")({
     if (!project) throw notFound();
     return project;
   },
-  head: ({ loaderData }) => loaderData ? pageMeta(loaderData.title, loaderData.summary, loaderData.motif === "menu" ? { image: "/media/ember-and-oat.webp" } : undefined) : {},
+  head: ({ loaderData }) => loaderData ? pageMeta(loaderData.title, loaderData.summary, loaderData.cover_url ? { image: loaderData.cover_url } : loaderData.motif === "menu" ? { image: "/media/ember-and-oat.webp" } : undefined) : {},
   component: CaseStudy,
 });
 
@@ -29,6 +29,7 @@ function CaseStudy() {
                 <div className="flex flex-wrap items-center gap-3 pb-4"><span className="eyebrow">{project.label}</span><p className="eyebrow">{project.discipline} · {project.sector}</p></div>
                 <h1 className="display-lg kit-heading text-balance"><HeadingReveal key={project.slug} text={project.title} /></h1>
                 <p className="mt-5 max-w-xl text-lg text-muted-foreground">{project.summary}</p>
+                {project.liveUrl && <a className="inline-link mt-5" href={project.liveUrl} target="_blank" rel="noopener noreferrer">Visit website ↗</a>}
               </div>
               <dl className="case-study-facts">
                 <div><dt>Discipline</dt><dd>{project.discipline}</dd></div>

@@ -21,7 +21,6 @@ export type SpaceData = {
   projects: { id: string; title: string; scope: string; revision: number; status: string; due_date: string | null; preview_url: string | null }[];
   milestones: { id: string; project_id: string; title: string; due_date: string | null; completed: boolean }[];
   updates: { id: string; project_id: string; body: string; revision: number | null; created_at: string }[];
-  websites: { id: string; title: string; live_url: string | null; preview_url: string | null; domain_status: string; hosting_status: string; renewal_date: string | null }[];
   feedback: { id: string; project_id: string; revision: number; body: string; created_at: string }[];
   approvals: { id: string; project_id: string; revision: number; created_at: string }[];
   tickets: { id: string; title: string; body: string; care_capability?: "care_updates"|"care_priority"|null; status: string; created_at: string }[];

@@ -89,9 +89,10 @@ export async function discoveryResponse(pathname: string) {
     publicPortfolio(),
     publicMarket(),
   ]);
+  const { selectedWork } = await import("./selected-work");
   const urls = [
     ...publicPaths,
-    ...projects.map((project) => "/work/" + project.slug),
+    ...selectedWork(projects).map((project) => "/work/" + project.slug),
     ...products.map((product) => "/market/" + product.slug),
   ];
   const escape = (value: string) =>

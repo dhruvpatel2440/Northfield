@@ -1,6 +1,7 @@
-export type OtpPurpose = "signup" | "recovery" | "magiclink" | "invite" | "reauthentication";
+export type OtpPurpose = "signup" | "recovery" | "magiclink" | "invite" | "reauthentication" | "founder";
 
 const copy: Record<OtpPurpose, { subject: string; title: string; description: string }> = {
+  founder: { subject: "Your Northfield founder verification code", title: "Your studio, securely.", description: "Enter this eight-digit code on Northfield to verify access to Founder Console. It expires in five minutes and works only for the browser session that requested it." },
   signup: { subject: "Your Northfield verification code", title: "Your next chapter starts here.", description: "Enter this code on Northfield to verify your email and finish creating your account." },
   recovery: { subject: "Reset your Northfield password", title: "A fresh start, securely.", description: "Enter this code on Northfield to verify your password reset request." },
   magiclink: { subject: "Your Northfield sign-in code", title: "Welcome back to your space.", description: "Enter this code on Northfield to finish signing in." },

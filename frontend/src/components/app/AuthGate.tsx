@@ -42,7 +42,7 @@ export function AuthGate({ founder = false, children }: { founder?: boolean; chi
     return () => { active = false; window.removeEventListener("focus", recheck); };
   }, [founder]);
   if (!allowed) return <main className="container-x section-space"><section className="workspace-panel"><p role="status">{message}</p><a href="/login" className="inline-link mt-4">Account access</a></section></main>;
-  return <>{needsProfile && <p role="status" className="container-x pt-4 text-sm">Complete your business and phone details in <a href="/space?tab=profile" className="underline">My profile</a>.</p>}{message && <p role="alert" className="container-x pt-4 text-sm">{message}</p>}{localMfa && <p role="status" className="mx-auto max-w-6xl px-4 pt-4 text-center text-sm text-muted-foreground">Local development · founder MFA skipped. Production requires authenticator verification.</p>}<Fragment key={accountId}>{children}</Fragment></>;
+  return <>{needsProfile && <p role="status" className="container-x pt-4 text-sm">Complete your business and phone details in <a href="/space?tab=profile" className="underline">My profile</a>.</p>}{message && <p role="alert" className="container-x pt-4 text-sm">{message}</p>}{localMfa && <p role="status" className="mx-auto max-w-6xl px-4 pt-4 text-center text-sm text-muted-foreground">Local development · founder MFA skipped. Production requires founder verification.</p>}<Fragment key={accountId}>{children}</Fragment></>;
 }
 
 export async function signOut() {

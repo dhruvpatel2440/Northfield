@@ -1,6 +1,5 @@
 import { productPresentation } from "@/lib/template-products";
 import { ProductArtwork } from "@/components/site/ProductArtwork";
-import { responsiveImage } from "@/lib/responsive-image";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { LandingServices } from "@/components/ui/floo-landing-scroll";
@@ -22,6 +21,7 @@ function Home() {
   const navigate = Route.useNavigate();
   const { portfolio, market } = Route.useLoaderData();
   const work = portfolio.slice(0, 4);
+  const featuredDesign = portfolio.find((project) => project.discipline === "Design" && project.cover_url);
   return (
     <>
       <CloudLedgeHero />
@@ -38,7 +38,7 @@ function Home() {
           {work.map((project, index) => {
             const preview = portfolioPreview(project);
             return <article key={project.slug} className="morph-project-feature home-work-card" data-home-shape={index === 0 || index === 3 ? "rectangle" : "square"}>
-              <ReadingMorphCard title={preview.title} author={project.sector + " · Concept work"}
+              <ReadingMorphCard title={preview.title} author={project.sector + " · " + project.label}
                 synopsis={project.summary} scenes={preview.scenes} height="var(--home-preview-height)"
                 stats={[{value:project.discipline,label:"Discipline"},{value:project.sector,label:"Sector"}]}
                 onResume={() => void navigate({to:"/work/$slug",params:{slug:project.slug}})} />
@@ -55,10 +55,12 @@ function Home() {
             <p className="measure mt-5 text-muted-foreground">Campaigns, menus and event graphics that share a recognizable look, from the first announcement to the final sign.</p>
             <Link to="/services/design" className={`${secondaryAction} mt-6`}>Explore design services <ArrowRight size={17} aria-hidden /></Link>
           </div>
-          <figure className="cinema-tile">
-            <img src="/media/monsoon-campaign.webp" {...responsiveImage("/media/monsoon-campaign.webp")} width={1536} height={1024} className="w-full object-cover" loading="lazy" decoding="async" alt="Ultraviolet and orange festival graphics printed on layered paper" />
-            <figcaption className="px-4 py-3 text-sm text-muted-foreground">Monsoon Sound · Festival campaign concept</figcaption>
-          </figure>
+          {featuredDesign && <figure className="cinema-tile">
+            <Link to="/work/$slug" params={{ slug: featuredDesign.slug }}>
+              <img src={featuredDesign.cover_url} className="w-full object-cover" loading="lazy" decoding="async" alt={featuredDesign.title} />
+            </Link>
+            <figcaption className="px-4 py-3 text-sm text-muted-foreground">{featuredDesign.title}</figcaption>
+          </figure>}
         </div>
       </section>
       <section className="container-x section-space">

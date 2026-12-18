@@ -6,7 +6,7 @@ import { handleStudio } from "./lib/studio.server";
 import { handleDesign } from "./lib/design.server";
 import "./lib/error-capture";
 import { handleLeads } from "./lib/leads.server";
-import { handleWebsites } from "./lib/websites.server";
+import { retiredWorkspaceApi } from "./lib/retired-workspace-api";
 import { handleSubscriptions, startSubscriptionWorker } from "./lib/subscriptions.server";
 import { handleMeetings } from "./lib/meetings.server";
 
@@ -68,8 +68,11 @@ function isH3SwallowedErrorBody(body: string): boolean {
 const application = {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      startSubscriptionWorker();
-      startProjectNotificationWorker();
+      // Vercel functions can suspend between requests, so persistent timers belong on a Node host.
+      if (process.env["VERCEL"] !== "1") {
+        startSubscriptionWorker();
+        startProjectNotificationWorker();
+      }
       const path = new URL(request.url).pathname;
       if ((path === "/robots.txt" || path === "/sitemap.xml") && request.method === "GET") return await discoveryResponse(path);
       const configuredOrigin = process.env["NORTHFIELD_APP_ORIGIN"];
@@ -83,8 +86,9 @@ const application = {
       }
       if (path === "/api/meetings") return await handleMeetings(request);
       if (path === "/api/subscriptions") return await handleSubscriptions(request);
-      if (path === "/api/websites") return await handleWebsites(request);
-      if (path === "/api/studio" || path === "/api/site-metrics") return await handleStudio(request);
+      const retired = retiredWorkspaceApi(path);
+      if (retired) return retired;
+      if (path === "/api/studio") return await handleStudio(request);
       if (path === "/api/design") return await handleDesign(request);
       if (path === "/api/leads") return await handleLeads(request);
       if (path === "/api/space") return await handleSpace(request);

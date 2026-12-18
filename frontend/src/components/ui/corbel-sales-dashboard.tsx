@@ -24,7 +24,7 @@ const workspaces = {
   client: {
     title: "Client Space",
     sectionsLabel: "Client Space sections",
-    primary: ["overview", "websites", "projects", "billing", "library"],
+    primary: ["overview", "projects", "orders", "billing", "library"],
     dockStart: ["overview", "projects"],
     dockEnd: ["library", "billing"],
     themeKey: "northfield-client-theme",
@@ -97,11 +97,18 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
   const hasActivity = workspace === "founder";
   const [theme, setTheme] = useState<Theme>("light");
   const [tool, setTool] = useState<Tool | null>(null);
-  const tabsFor = (keys: readonly string[]) => keys.flatMap((key) => tabs.filter((tab) => tab.key === key));
+  const orders = tabs.find(tab => tab.key === "orders");
+  const design = tabs.find(tab => tab.key === "design");
+  const combined = orders && design;
+  const navigation = combined
+    ? tabs.filter(tab => tab !== design).map(tab => tab === orders ? { ...tab, title: "Design & orders" } : tab)
+    : tabs;
+  const section = combined && current === design.key ? orders.key : current;
+  const tabsFor = (keys: readonly string[]) => keys.flatMap(key => navigation.filter(tab => tab.key === key));
   const primary = tabsFor(config.primary);
-  const selected = tabs.find((tab) => tab.key === current);
-  const SectionIcon = current === "overview" ? undefined : selected?.icon;
-  const inDock = tabsFor([...config.dockStart, ...config.dockEnd]).some((tab) => tab.key === current);
+  const selected = navigation.find(tab => tab.key === section);
+  const SectionIcon = section === "overview" ? undefined : selected?.icon;
+  const inDock = tabsFor([...config.dockStart, ...config.dockEnd]).some(tab => tab.key === section);
   const detail = tool === "activity";
 
   useEffect(() => {
@@ -121,7 +128,7 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
 
   function dockLinks(keys: readonly string[]) {
     return tabsFor(keys).map(({ key, title, icon: Icon }) => (
-      <button key={key} type="button" className="corbel-icon" aria-current={current === key ? "page" : undefined}
+      <button key={key} type="button" className="corbel-icon" aria-current={section === key ? "page" : undefined}
         aria-label={title} title={title} onClick={() => onSelect(key)}><Icon size={20} aria-hidden /></button>
     ));
   }
@@ -133,8 +140,8 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
         <Link to="/" className="corbel-home" aria-label="Northfield Studio home"><Wordmark /></Link>
         <nav className="corbel-tabs" aria-label={workspace === "founder" ? "Primary console sections" : "Primary client sections"}>
           {primary.map(({key,title}) => <button type="button" key={key} onClick={() => onSelect(key)}
-            aria-current={current === key ? "page" : undefined} className="corbel-tab">
-            {current === key && <motion.span layoutId="corbel-active-tab" className="corbel-tab-highlight" transition={{type:"spring",stiffness:420,damping:40}} />}
+            aria-current={section === key ? "page" : undefined} className="corbel-tab">
+            {section === key && <motion.span layoutId="corbel-active-tab" className="corbel-tab-highlight" transition={{type:"spring",stiffness:420,damping:40}} />}
             <span>{title}</span>
           </button>)}
         </nav>
@@ -160,16 +167,28 @@ export default function CorbelDashboard<T extends string>({ workspace = "founder
           <header className={SectionIcon ? "corbel-page-heading corbel-section-heading" : "corbel-page-heading"}>
             <div className="min-w-0">
               <p className="eyebrow mb-2">{caption ?? config.title}</p>
-              <RiseTitle key={current} title={selected?.title ?? "Overview"} />
+              <RiseTitle key={section} title={selected?.title ?? "Overview"} />
             </div>
             {SectionIcon && <span className="corbel-section-icon"><SectionIcon size={24} aria-hidden /></span>}
           </header>
+          {combined && section === orders.key && (
+            <nav aria-label="Design and order views" className="mb-5 flex flex-wrap gap-2">
+              {[orders, design].map(({ key, icon: Icon }) => (
+                <button key={key} type="button" aria-pressed={current === key}
+                  onClick={() => onSelect(key)}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-rule px-4 py-2 text-sm font-medium transition-colors hover:bg-foreground/5 aria-pressed:bg-foreground aria-pressed:text-background">
+                  <Icon size={16} aria-hidden />
+                  {key === orders.key ? "Template orders" : "Design requests"}
+                </button>
+              ))}
+            </nav>
+          )}
           <WorkspacePageSize key={workspace} workspace={workspace}>{children}</WorkspacePageSize>
         </main>
       </div>
       <CorbelSheet open={tool !== null} title={detail ? "Recent activity" : config.sectionsLabel} onClose={() => setTool(null)}>
         {detail ? <RecentActivity onView={() => { setTool(null); selectByKey("audit"); }} /> : <nav aria-label={config.sectionsLabel} className="corbel-section-grid">
-          {tabs.map(({key,title,icon:Icon}) => <button key={key} type="button" aria-current={current === key ? "page" : undefined}
+          {navigation.map(({key,title,icon:Icon}) => <button key={key} type="button" aria-current={section === key ? "page" : undefined}
             onClick={() => { setTool(null); onSelect(key); }}>
             <Icon size={17} aria-hidden /><span>{title}</span>
           </button>)}

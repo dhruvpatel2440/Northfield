@@ -1,3 +1,4 @@
+import { retiredWorkspaceApi } from "./retired-workspace-api";
 import { publicProductSchema, type PublicProduct } from "./template-products";
 import { z } from "zod";
 import { authContext, identity } from "./auth.server";
@@ -63,8 +64,8 @@ export async function publicPortfolio(): Promise<PublicCaseStudy[]> {
   const endpoint = process.env["SUPABASE_URL"],
     key = process.env["SUPABASE_PUBLISHABLE_KEY"];
   if (!endpoint || !key) {
-    const { caseStudies } = await import("./mock/data");
-    return caseStudies;
+    const { canvaPortfolio } = await import("./canva-portfolio");
+    return canvaPortfolio;
   }
   if (new URL(endpoint).protocol !== "https:")
     throw new Error("Public content is unavailable.");
@@ -88,6 +89,8 @@ export async function publicPortfolio(): Promise<PublicCaseStudy[]> {
 }
 
 export async function handleStudio(request: Request) {
+  const retired = retiredWorkspaceApi(new URL(request.url).pathname);
+  if (retired) return retired;
   const fallback = { "Cache-Control": "private, no-store", Vary: "Cookie" };
   try {
     const context = authContext(request),
@@ -96,20 +99,6 @@ export async function handleStudio(request: Request) {
       Response.json(value, { status, headers: context.headers });
     if (!user) return reply({ message: "Please sign in again." }, 401);
     const url = new URL(request.url);
-    if (url.pathname === "/api/site-metrics" && request.method === "GET") {
-      const organization = z.uuid().parse(url.searchParams.get("organization"));
-      const { data, error } = await context.client.rpc("site_metrics", {
-        p_org: organization,
-      });
-      if (error) throw error;
-      const result = z.object({ status: z.string() }).passthrough().parse(data);
-      return result.status === "ok"
-        ? reply(result)
-        : reply(
-            { message: "Website analytics are unavailable for this account." },
-            403,
-          );
-    }
     if (!user.founder || (!user.mfa && !user.localMfaBypass))
       return reply({ message: "Founder verification is required." }, 403);
     const client = founderClient(request, user, context.client);
@@ -117,9 +106,11 @@ export async function handleStudio(request: Request) {
       const { data, error } = await client.rpc("studio_workspace");
       if (error) throw error;
       const result = z.object({ status: z.string() }).passthrough().parse(data);
-      return result.status === "ok"
-        ? reply(result)
-        : reply({ message: "Founder verification is required." }, 403);
+      if (result.status !== "ok") return reply({ message: "Founder verification is required." }, 403);
+      const remaining = { ...result };
+      delete remaining["websites"];
+      delete remaining["analytics"];
+      return reply(remaining);
     }
     if (request.method !== "POST")
       return reply({ message: "Use GET or POST." }, 405);
@@ -172,7 +163,7 @@ export async function handleStudio(request: Request) {
               ? "The retry details changed. Review before continuing."
               : result.status === "denied"
                 ? "Founder verification is required."
-                : "Check the content, rights, measurement range and organisation.",
+                : "Check the content and publishing rights.",
       },
       result.status === "denied"
         ? 403
