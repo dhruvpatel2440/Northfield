@@ -118,7 +118,7 @@ export function ServicePage({ kind, portfolio }: { kind: "web" | "design"; portf
       </section>
       {projects.length > 0 && <section className="border-t border-rule bg-carbon">
         <div className="container-x section-space">
-          <SectionHeading label="Concept portfolio" title="See it in practice." />
+          <SectionHeading label="Selected work" title="See it in practice." />
           <HoverRevealCards className="mt-8 service-reveal" items={projects.map((project) => ({
             id: project.slug, title: projectPreviews[project.slug]?.title ?? project.title,
             subtitle: `${project.discipline} · ${project.sector} · ${project.label}`,

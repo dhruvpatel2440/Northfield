@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(), assurance: vi.fn(), rpc: vi.fn(),
   verifyOtp: vi.fn(), signOut: vi.fn(), eq: vi.fn(), signIn: vi.fn(), exchange: vi.fn(), signup: vi.fn(), update: vi.fn(), recover: vi.fn(), resend: vi.fn(),
-  factors: vi.fn(), enroll: vi.fn(), unenroll: vi.fn(), verifyMfa: vi.fn(),
+  emailSend: vi.fn(), emailVerify: vi.fn(), factors: vi.fn(), enroll: vi.fn(), unenroll: vi.fn(), verifyMfa: vi.fn(),
 }));
 vi.mock("@supabase/ssr", async importOriginal => ({
   ...await importOriginal<typeof import("@supabase/ssr")>(),
@@ -13,6 +13,9 @@ vi.mock("@supabase/ssr", async importOriginal => ({
     from: () => ({ select: () => ({ eq: mocks.eq }) }),
     rpc: mocks.rpc,
   }),
+}));
+vi.mock("../lib/founder-email.server", async importOriginal => ({
+ ...await importOriginal<typeof import("../lib/founder-email.server")>(), issueFounderEmailCode:mocks.emailSend, verifyFounderEmailCode:mocks.emailVerify,
 }));
 import { recoveryCookie } from "../lib/recovery.server";
 vi.mock("../lib/auth-activity.server", () => ({ recordAuthActivity: vi.fn().mockResolvedValue("saved") }));
@@ -23,6 +26,9 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "test-key");
   vi.stubEnv("NORTHFIELD_APP_ORIGIN", "https://northfield.test");
   vi.clearAllMocks();
+  mocks.rpc.mockResolvedValue({data:false,error:null});
+  mocks.emailSend.mockResolvedValue({sent:true,emailHint:"t***@example.com"});
+  mocks.emailVerify.mockResolvedValue(undefined);
   vi.stubEnv("NORTHFIELD_OTP_SECRET", "x".repeat(48));
   mocks.getUser.mockResolvedValue({ data: { user: { id: "user", email: "test@example.com", email_confirmed_at: "2026-01-01" } }, error: null });
   mocks.eq.mockResolvedValue({ data: [], error: null });
@@ -31,26 +37,23 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 describe("account boundaries", () => {
   const post = (action: string, body: object) => request(action, { method: "POST", headers: { origin: "https://northfield.test", "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  it("retries an unfinished Northfield setup using all factors and supplies a manual fallback", async () => {
-    mocks.eq.mockResolvedValue({ data: [{ user_id: "user" }], error: null });
-    mocks.factors.mockResolvedValue({ data: { totp: [], all: [{ id: "unfinished", factor_type: "totp", status: "unverified", friendly_name: "Northfield Founder" }, { id: "other-setup", factor_type: "totp", status: "unverified", friendly_name: "Other app" }] }, error: null });
-    mocks.unenroll.mockResolvedValue({ error: null });
-    mocks.enroll.mockResolvedValue({ data: { id: "new-factor", totp: { qr_code: "<svg></svg>", secret: "SYNTHETIC-TEST-KEY" } }, error: null });
-    const response = await handleAuth(post("mfa-setup", {}));
-    expect(response.status).toBe(200);
-    expect(mocks.unenroll).toHaveBeenCalledTimes(1);
-    expect(mocks.unenroll).toHaveBeenCalledWith({ factorId: "unfinished" });
-    expect(mocks.enroll).toHaveBeenCalledWith({ factorType: "totp", friendlyName: "Northfield Founder", issuer: "Northfield" });
-    expect(await response.json()).toMatchObject({ factorId: "new-factor", setupKey: "SYNTHETIC-TEST-KEY" });
-    expect(response.headers.get("cache-control")).toContain("no-store");
+  it("sends a founder-only email code without enrolling or exposing authenticator factors", async () => {
+    mocks.eq.mockResolvedValue({data:[{user_id:"user"}],error:null});
+    const response=await handleAuth(post("mfa-send",{email:"attacker@example.com"}));
+    expect(response.status).toBe(200);expect(await response.json()).toEqual({sent:true,emailHint:"t***@example.com"});
+    expect(mocks.emailSend).toHaveBeenCalledWith(expect.anything(),expect.any(Request),expect.any(Headers),expect.objectContaining({email:"test@example.com",founder:true}));
+    expect(mocks.enroll).not.toHaveBeenCalled();expect(mocks.unenroll).not.toHaveBeenCalled();
+    expect(recordAuthActivity).toHaveBeenCalledWith(expect.objectContaining({action:"mfa-setup",actor:"user",result:"accepted"}));
   });
-  it("uses a verified authenticator without replacing it or returning a setup key", async () => {
-    mocks.eq.mockResolvedValue({ data: [{ user_id: "user" }], error: null });
-    mocks.factors.mockResolvedValue({ data: { totp: [{ id: "verified-factor", status: "verified" }], all: [] }, error: null });
-    const response = await handleAuth(post("mfa-setup", {}));
-    expect(await response.json()).toEqual({ factorId: "verified-factor" });
-    expect(mocks.enroll).not.toHaveBeenCalled();
-    expect(mocks.unenroll).not.toHaveBeenCalled();
+  it("keeps already verified native sessions without enrolling or replacing a factor", async () => {
+    mocks.eq.mockResolvedValue({data:[{user_id:"user"}],error:null});mocks.assurance.mockResolvedValue({data:{currentLevel:"aal2"},error:null});
+    expect(await (await handleAuth(post("mfa-send",{}))).json()).toEqual({destination:"/console"});expect(mocks.emailSend).not.toHaveBeenCalled();expect(mocks.enroll).not.toHaveBeenCalled();
+  });
+  it("denies Console verification unless the session-scoped database email proof is present", async () => {
+    mocks.eq.mockResolvedValue({data:[{user_id:"user"}],error:null});
+    expect((await handleAuth(post("mfa",{code:"12345678"}))).status).toBe(403);
+    mocks.rpc.mockImplementation(async (name:string)=>({data:name==="founder_email_verified",error:null}));
+    expect((await handleAuth(post("mfa",{code:"12345678"}))).status).toBe(200);
   });
   it("does not disclose MFA setup to non-founders", async () => {
     expect((await handleAuth(post("mfa-setup", {}))).status).toBe(403);
@@ -170,7 +173,8 @@ describe("account boundaries", () => {
   it("requires MFA even for a database assigned founder", async () => {
     mocks.eq.mockResolvedValue({ data: [{ user_id: "user" }], error: null });
     expect((await handleAuth(request("intake"))).status).toBe(403);
-    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledWith("founder_email_verified");
+    expect(mocks.rpc).not.toHaveBeenCalledWith("founder_intake",expect.anything());
   });
   it("allows a verified founder with MFA to read intake", async () => {
     mocks.eq.mockResolvedValue({ data: [{ user_id: "user" }], error: null });

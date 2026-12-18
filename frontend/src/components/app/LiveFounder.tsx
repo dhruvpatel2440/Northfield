@@ -5,11 +5,11 @@ import { primaryAction, secondaryAction } from "@/components/site/Content";
 import type { FounderData } from "@/lib/founder-contract";
 import { Panel, Status } from "./Workspace";
 import { Link } from "@tanstack/react-router";
-import { ProjectFileLibrary, ProjectFilesDisclosure } from "./ProjectFiles";
+import { ProjectFilesDisclosure } from "./ProjectFiles";
 import { WorkspaceOverview } from "./WorkspaceOverview";
 import { FormPages, RecordPages, WorkspaceBoard, type FormPage } from "./WorkspaceLayout";
 
-type View = "overview" | "organizations" | "projects" | "files" | "support" | "audit";
+type View = "overview" | "organizations" | "projects" | "support" | "audit";
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 const dateLabel = (value: string) => new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
 
@@ -136,7 +136,6 @@ export function LiveFounder({ view }: { view: View }) {
         </>}
       </WorkspaceBoard>}
     {data && <>
-      {view === "files" && <ProjectFileLibrary projects={data.projects} founder onChanged={() => void load()} />}
       {view === "overview" && <WorkspaceOverview workspace="founder" data={data} />}
       {view === "organizations" && <WorkspaceBoard tools={<>{filters}<Panel title="Client and organisation setup" accent><div className="workspace-card-stack"><details className="workspace-disclosure"><summary>Create an empty organisation</summary><div className="p-3"><OperationForm title="New client workspace" build={form => ({ action: "create_organization", name: text(form, "name") })} onSaved={saved}><label className="field">Organisation name<input name="name" minLength={2} maxLength={100} required /></label></OperationForm></div></details><details className="workspace-disclosure"><summary>Add a client</summary><div className="p-3"><OperationForm title="Client details and workspace access" organizations={data.organizations} onSaved={saved} build={form => ({ action: "create_client", organization: text(form, "organization") || null, name: text(form, "name"), email: text(form, "email"), phone: text(form, "phone"), company: text(form, "company"), role: text(form, "role") })}>
           <div className="grid gap-3 sm:grid-cols-2"><label className="field">Client name<input name="name" minLength={2} maxLength={100} required autoComplete="name" /></label><label className="field">Client email<input name="email" type="email" maxLength={160} required autoComplete="email" /></label><label className="field">Phone (optional)<input name="phone" type="tel" maxLength={40} autoComplete="tel" /></label><label className="field">Company (optional)<input name="company" maxLength={100} autoComplete="organization" /></label></div>

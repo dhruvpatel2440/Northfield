@@ -63,7 +63,7 @@ export function SiteFooter({ showProjectCta = true }: { showProjectCta?: boolean
             </nav>
           </div>
           <div className="site-footer-meta">
-            <p>© 2026 Northfield Studio · Concept work and illustrative pricing</p>
+            <p>© 2026 Northfield Studio · Illustrative pricing</p>
             <nav aria-label="Policies">
               <Link to="/legal" hash="privacy">Privacy</Link>
               <Link to="/legal" hash="terms">Terms</Link>

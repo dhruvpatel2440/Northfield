@@ -1,3 +1,4 @@
+import { clearFounderEmailChallenge, FounderEmailError, issueFounderEmailCode, verifyFounderEmailCode } from "./founder-email.server";
 import { recordAuthActivity } from "./auth-activity.server";
 import { safeAuthDestination } from "./auth-destination";
 import { recoveryCookie, recoveryNonce } from "./recovery.server";
@@ -41,7 +42,12 @@ export async function identity(context: ReturnType<typeof authContext>) {
     context.client.auth.mfa.getAuthenticatorAssuranceLevel(),
   ]);
   if (admin.error || memberships.error || assurance.error) throw new Error("Access could not be verified");
-  return { id: user.id, email: user.email, profile: readProfile(user.user_metadata), founder: admin.data.length > 0, mfa: assurance.data.currentLevel === "aal2", localMfaBypass: admin.data.length > 0 && localFounderMfaBypass(context.request), memberships: memberships.data };
+  let emailVerified = false;
+  if (admin.data.length > 0 && assurance.data.currentLevel !== "aal2" && !localFounderMfaBypass(context.request)) {
+    const proof = await context.client.rpc("founder_email_verified");
+    emailVerified = !proof.error && proof.data === true;
+  }
+  return { id: user.id, email: user.email, profile: readProfile(user.user_metadata), founder: admin.data.length > 0, mfa: assurance.data.currentLevel === "aal2" || emailVerified, localMfaBypass: admin.data.length > 0 && localFounderMfaBypass(context.request), memberships: memberships.data };
 }
 
 const credentials = z.object({ email: z.string().trim().toLowerCase().max(160).pipe(z.email()), password: z.string().min(1).max(128) });
@@ -134,6 +140,7 @@ async function handleAuthCore(request: Request, audit: { actor: string | null })
     if (action === "logout") {
       try { const account = await client.auth.getUser(); if (!account.error) audit.actor = account.data.user?.id ?? null; } catch { /* Sign-out still proceeds. */ }
       recoveryCookie(request, headers, null);
+      clearFounderEmailChallenge(request, headers);
       const { error } = await client.auth.signOut();
       if (error) return reply({ message: "Sign out failed. Please retry." }, 503);
       return reply({ ok: true });
@@ -226,26 +233,20 @@ async function handleAuthCore(request: Request, audit: { actor: string | null })
       return reply({ destination: "/login" + (next ? "?next=" + encodeURIComponent(next) : "") });
     }
     if (!user.founder) return reply({ message: "Access denied." }, 403);
-    if (action === "mfa-setup") {
-      const factors = await client.auth.mfa.listFactors();
-      if (factors.error) throw factors.error;
-      const existing = factors.data.totp.find(factor => factor.status === "verified");
-      if (existing) return reply({ factorId: existing.id });
-      for (const factor of factors.data.all.filter(factor => factor.factor_type === "totp" && factor.status === "unverified" && factor.friendly_name === "Northfield Founder")) {
-        const removed = await client.auth.mfa.unenroll({ factorId: factor.id });
-        if (removed.error) throw removed.error;
-      }
-      const result = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: "Northfield Founder", issuer: "Northfield" });
-      if (result.error) throw result.error;
-      return reply({ factorId: result.data.id, qr: result.data.totp.qr_code, setupKey: result.data.totp.secret, message: "Add Northfield to your authenticator app, then enter its current six-digit code." });
+    if (action === "mfa-setup" || action === "mfa-send") {
+      if (user.mfa || user.localMfaBypass) return reply({ destination: next ?? "/console" });
+      return reply(await issueFounderEmailCode(client, request, headers, user));
     }
     if (action === "mfa") {
-      const value = z.object({ factorId: z.uuid(), code: z.string().regex(/^\d{6}$/) }).parse(body);
-      const result = await client.auth.mfa.challengeAndVerify(value);
-      return result.error ? reply({ message: "Check your authenticator code." }, 400) : reply({ destination: next ?? "/console" });
+      const { code } = z.object({ code: z.string().regex(/^\d{8}$/) }).parse(body);
+      await verifyFounderEmailCode(client, request, headers, user, code);
+      const checked = await identity(context);
+      if (!checked?.founder || !checked.mfa) return reply({ message: "Founder verification could not be confirmed. Please retry." }, 403);
+      return reply({ destination: next ?? "/console" });
     }
     return reply({ message: "Unknown action." }, 404);
   } catch (error) {
+    if (error instanceof FounderEmailError) return reply({ message: error.message }, error.status);
     return reply({ message: error instanceof z.ZodError ? error.issues[0]?.message ?? "Check the account details." : error instanceof SyntaxError ? "Check the account details." : "Account access is temporarily unavailable." }, error instanceof z.ZodError || error instanceof SyntaxError ? 400 : 503);
   }
 }
@@ -254,10 +255,10 @@ export async function handleAuth(request: Request) {
   const audit: { actor: string | null } = { actor: null };
   const response = await handleAuthCore(request, audit);
   const action = new URL(request.url).pathname.split("/").pop() ?? "";
-  if ((request.method === "POST" || (action === "callback" && request.method === "GET")) && ["login", "signup", "verify", "callback", "recover", "resend", "password", "logout", "mfa", "mfa-setup"].includes(action)) {
+  if ((request.method === "POST" || (action === "callback" && request.method === "GET")) && ["login", "signup", "verify", "callback", "recover", "resend", "password", "logout", "mfa", "mfa-setup", "mfa-send"].includes(action)) {
     const result = response.status >= 500 ? "error" : response.status >= 400 || response.headers.get("Location")?.includes("verification=failed") ? "rejected" : "accepted";
     let state: "saved" | "unavailable" = "unavailable";
-    try { state = await recordAuthActivity({ action, result, actor: result === "accepted" ? audit.actor : null, correlation: crypto.randomUUID() }); } catch { /* The authentication outcome remains authoritative. */ }
+    try { state = await recordAuthActivity({ action: action === "mfa-send" ? "mfa-setup" : action, result, actor: result === "accepted" ? audit.actor : null, correlation: crypto.randomUUID() }); } catch { /* The authentication outcome remains authoritative. */ }
     response.headers.set("X-Northfield-Activity", state);
   }
   return response;

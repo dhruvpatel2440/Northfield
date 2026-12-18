@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, Download, FileText } from "lucide-react";
+import { ArrowRight, Check, Download } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ArtCover } from "@/components/site/ArtCover";
 import { EmptyState, primaryAction, secondaryAction } from "@/components/site/Content";
@@ -35,55 +35,6 @@ export function ClientOverview() {
         </Panel>
       </div>
     </>
-  );
-}
-
-export function ClientWebsites() {
-  const { currentPlan } = useDemoData();
-  return (
-    <Panel title="Ember & Oat website">
-      <Status tone="warn">Draft review</Status>
-      <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
-        <div><dt className="font-semibold">Domain</dt><dd className="text-muted-foreground">Pending setup</dd></div>
-        <div><dt className="font-semibold">Hosting</dt><dd className="text-muted-foreground">Sample staging</dd></div>
-        <div><dt className="font-semibold">Care plan</dt><dd className="text-muted-foreground">{listPlans().find((plan) => plan.id === currentPlan)?.name ?? "Growth"}</dd></div>
-        <div><dt className="font-semibold">Next milestone</dt><dd className="text-muted-foreground">Review the website draft</dd></div>
-      </dl>
-      <Link to="/work/$slug" params={{ slug: "ember-and-oat-cafe-menu" }} className="inline-link mt-5">View the café concept <ArrowRight size={16} aria-hidden /></Link>
-    </Panel>
-  );
-}
-
-const activity = {
-  week: { visitors: 186, menuOpens: 114, enquiries: 7, days: [17, 19, 26, 22, 31, 39, 32] },
-  month: { visitors: 781, menuOpens: 496, enquiries: 28, days: [156, 176, 217, 232] },
-};
-
-export function ClientAnalytics() {
-  const [range, setRange] = useState<keyof typeof activity>("week");
-  const stats = activity[range];
-  const max = Math.max(...stats.days);
-  return (
-    <Panel title="Website activity">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <p className="text-sm text-muted-foreground">Illustrative activity for the Ember & Oat concept.</p>
-        <label className="field">Date range<select value={range} onChange={(event) => setRange(event.target.value === "month" ? "month" : "week")}>
-          <option value="week">Last 7 days</option><option value="month">Last 30 days</option>
-        </select></label>
-      </div>
-      <dl className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Stat label="Website visitors" value={stats.visitors} />
-        <Stat label="Menu opens" value={stats.menuOpens} />
-        <Stat label="Enquiries" value={stats.enquiries} />
-      </dl>
-      <ul className="space-y-3 border-t border-rule pt-4" aria-label="Sample visitors by period">
-        {stats.days.map((count, index) => <li key={index} className="grid grid-cols-[4.5rem_1fr_2rem] items-center gap-2 text-xs text-muted-foreground">
-          <span>{range === "week" ? "Day " : "Week "}{index + 1}</span>
-          <span className="h-2 rounded-full bg-background"><span className="block h-full rounded-full bg-primary/75" style={{ width: 100 * count / max + "%" }} /></span>
-          <span className="text-right tabular-nums">{count}</span>
-        </li>)}
-      </ul>
-    </Panel>
   );
 }
 
@@ -174,42 +125,6 @@ export function ClientMeetings() {
       {meeting.notes && <details className="mt-2 text-sm"><summary className="min-h-10 cursor-pointer py-2 text-primary">Shared meeting notes</summary><p className="text-muted-foreground">{meeting.notes}</p></details>}
     </li>)}
   </ul></Panel>;
-}
-
-export function ClientFiles() {
-  const { fileNames } = useDemoData();
-  return <Panel title="Shared files">
-    <DemoNote>Use a sample filename. This preview records the filename only.</DemoNote>
-    <label className="field mb-4 mt-4">Choose a demo file<input type="file" onChange={(event) => {
-      const selected = event.target.files?.[0];
-      if (selected) demoActions.addFile(selected.name);
-      event.target.value = "";
-    }} /></label>
-    <ul className="divide-y divide-rule">{[...fileNames.map((name) => ({ id: name, name, size: "Name only", updated: "Now" })), ...space.files].map((file) => (
-      <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-        <span className="flex min-w-0 items-center gap-2 break-all"><FileText size={16} className="shrink-0 text-primary" aria-hidden /> {file.name}</span><span className="text-muted-foreground">{file.size} · {file.updated}</span>
-      </li>
-    ))}</ul>
-  </Panel>;
-}
-
-export function Messages({ writable = false }: { writable?: boolean }) {
-  const { messages } = useDemoData();
-  const [body, setBody] = useState("");
-  return <Panel title="Project messages">
-    <ul className="space-y-3">{messages.map((message) => <li key={message.id} className="rounded-md bg-background p-3 text-sm">
-      <p className="font-medium">{message.from} <span className="ml-2 font-normal text-muted-foreground">{message.when}</span></p><p className="mt-1 break-words">{message.body}</p>
-    </li>)}</ul>
-    {writable && <form className="mt-5 space-y-3" onSubmit={(event) => {
-      event.preventDefault();
-      if (!body.trim()) return;
-      demoActions.sendMessage(body.trim());
-      setBody("");
-    }}>
-      <label className="field">Write a sample message<textarea value={body} required rows={3} maxLength={600} onChange={(event) => setBody(event.target.value)} /></label>
-      <button className={primaryAction} type="submit">Add demo message</button>
-    </form>}
-  </Panel>;
 }
 
 export function ClientBilling() {

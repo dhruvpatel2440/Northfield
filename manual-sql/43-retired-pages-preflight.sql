@@ -1,0 +1,9 @@
+-- READ ONLY. Return this JSON before running file 44.
+-- Counts only: no private record contents, storage paths, email addresses or secrets.
+select jsonb_build_object(
+ 'retired_counts',jsonb_build_object('websites',(select count(*) from public.space_websites),'measurements',(select count(*) from northfield_private.site_measurements)),
+ 'shared_counts',jsonb_build_object('projects',(select count(*) from public.space_projects),'updates',(select count(*) from public.space_updates),'files',(select count(*) from northfield_private.project_files),'mail_events',(select count(*) from northfield_private.notification_events),'mail_outbox',(select count(*) from northfield_private.notification_outbox),'inbox',(select count(*) from northfield_private.notification_inbox),'invoices',(select count(*) from northfield_private.billing_invoices),'documents',(select count(*) from northfield_private.system_documents)),
+ 'function_hashes',(select jsonb_object_agg(proname,md5(replace(prosrc,E'\r',''))) from pg_catalog.pg_proc where oid in ('public.studio_workspace()'::regprocedure,'public.studio_action(text,integer,jsonb,uuid)'::regprocedure)),
+ 'referencing_functions',(select coalesce(jsonb_agg(n.nspname||'.'||p.proname order by n.nspname,p.proname),'[]') from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','northfield_private') and p.prokind='f' and (p.prosrc like '%space_websites%' or p.prosrc like '%site_measurements%')),
+ 'dependent_views',(select coalesce(jsonb_agg(distinct vn.nspname||'.'||v.relname),'[]') from pg_catalog.pg_depend d join pg_catalog.pg_rewrite r on r.oid=d.objid join pg_catalog.pg_class v on v.oid=r.ev_class join pg_catalog.pg_namespace vn on vn.oid=v.relnamespace where d.refobjid in ('public.space_websites'::regclass,'northfield_private.site_measurements'::regclass) and v.relkind in ('v','m'))
+) as retirement_preflight;

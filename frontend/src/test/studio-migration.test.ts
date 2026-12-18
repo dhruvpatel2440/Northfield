@@ -1,3 +1,5 @@
+import canvaSql from "../../supabase/migrations/20261217130000_canva_portfolio.sql?raw";
+import { canvaPortfolio } from "../lib/canva-portfolio";
 // @vitest-environment node
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -306,4 +308,15 @@ test("reporting uses real authoritative records and excludes demo data and secre
     verified_cash_30d_paise: 0,
     refunds_30d_paise: 0,
   });
+});
+
+test("replaces unchanged portfolio seeds without overwriting edited work", async () => {
+  await db.exec("update northfield_private.studio_portfolio set revision=2 where slug='form-studio-inquiry-site'");
+  await db.exec(canvaSql);
+  await db.exec(canvaSql);
+  const result = await db.query<{ result: Array<{ slug: string }> }>("select public.studio_catalog() result");
+  const published = result.rows[0]!.result;
+  for (const portfolio of canvaPortfolio) expect(published.filter((row) => row.slug === portfolio.slug)).toEqual([portfolio]);
+  expect(published.some((row) => row.slug === "form-studio-inquiry-site")).toBe(true);
+  expect(published.some((row) => row.slug === "rowan-supply-retail-catalogue")).toBe(false);
 });

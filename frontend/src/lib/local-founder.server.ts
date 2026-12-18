@@ -6,7 +6,7 @@ export function localFounderMfaBypass(request: Request) {
   try { const url = new URL(request.url), origin = new URL(process.env["NORTHFIELD_APP_ORIGIN"] ?? ""); return loopback.has(url.hostname) && loopback.has(origin.hostname) && url.origin === origin.origin; } catch { return false; }
 }
 export function founderClient(request: Request, user: { id: string; founder: boolean; localMfaBypass?: boolean }, client: SupabaseClient): { rpc: (name: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }> } {
-  const allowed = new Set(["founder_workspace", "founder_action", "founder_intake", "billing_read", "billing_action", "project_files", "notification_console", "notification_inbox", "founder_activity", "billing_documents", "meeting_workspace", "meeting_action", "subscription_workspace", "subscription_action", "website_workspace", "website_action", "lead_workspace", "lead_action", "design_workspace", "design_action", "studio_workspace", "studio_action"]);
+  const allowed = new Set(["founder_workspace", "founder_action", "founder_intake", "billing_read", "billing_action", "project_files", "notification_inbox", "founder_activity", "billing_documents", "meeting_workspace", "meeting_action", "subscription_workspace", "subscription_action", "lead_workspace", "lead_action", "design_workspace", "design_action", "studio_workspace", "studio_action"]);
   return { rpc: async (name: string, args: Record<string, unknown> = {}) => {
     if (!user.founder || !user.localMfaBypass || !localFounderMfaBypass(request)) return await client.rpc(name, args);
     if (!allowed.has(name)) throw new Error("Unsupported local studio operation");

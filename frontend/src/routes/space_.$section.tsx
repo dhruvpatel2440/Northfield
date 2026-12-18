@@ -2,9 +2,9 @@ import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 
 const sections = {
   profile: "profile",
-  websites: "websites", projects: "projects", design: "design", library: "library",
-  meetings: "meetings", files: "files", communications: "communications",
-  subscription: "subscription", billing: "billing", support: "support", analytics: "analytics", orders: "orders",
+  websites: "overview", projects: "projects", design: "design", library: "library",
+  meetings: "meetings", files: "projects", communications: "projects",
+  subscription: "subscription", billing: "billing", support: "support", analytics: "overview", orders: "orders",
 } as const;
 
 export const Route = createFileRoute("/space_/$section")({

@@ -1,3 +1,4 @@
+import { meetingTime } from "@/lib/meetings-contract";
 import { useListPreference } from "./WorkspaceLayout";
 import {
   FormPages,
@@ -17,11 +18,9 @@ import {
   studioAction,
   type PortfolioRecord,
   type StudioData,
-  type SiteMetric,
 } from "@/lib/studio-contract";
 import { Panel, Stat, Status } from "./Workspace";
 import { primaryAction, secondaryAction } from "@/components/site/Content";
-import { meetingTime } from "@/lib/meetings-contract";
 const money = (value: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(
     value / 100,
@@ -418,115 +417,10 @@ function PortfolioEditor({
   );
 }
 
-function MeasurementEditor({
-  site,
-  record,
-  saved,
-}: {
-  site: StudioData["websites"][number];
-  record?: StudioData["analytics"][number] | undefined;
-  saved: () => Promise<void>;
-}) {
-  return (
-    <ReviewedForm
-      revision={record?.revision ?? 0}
-      title="Website measurement"
-      saved={saved}
-      build={(f) => ({
-        action: "analytics",
-        website: site.id,
-        organization: site.organization_id,
-        source: text(f, "source"),
-        permission: text(f, "permission"),
-        starts_on: text(f, "starts_on"),
-        ends_on: text(f, "ends_on"),
-        visitors: Number(f.get("visitors")),
-        pageviews: Number(f.get("pageviews")),
-        published: f.has("published"),
-      })}
-    >
-      <p className="text-sm">
-        Import aggregate counts from the client's authorised analytics report.
-        Record the actual source and elapsed dates. No tracking code, personal
-        visitor data or provider credentials are collected here.
-      </p>
-      <label className="field">
-        Measurement source
-        <input
-          name="source"
-          required
-          minLength={3}
-          maxLength={160}
-          defaultValue={record?.source}
-          placeholder="Plausible approved aggregate export"
-        />
-      </label>
-      {field(
-        "Client permission and source evidence reference (private)",
-        "permission",
-        record?.permission,
-        1000,
-      )}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="field">
-          Range start (inclusive, IST)
-          <input
-            name="starts_on"
-            type="date"
-            required
-            defaultValue={record?.starts_on}
-          />
-        </label>
-        <label className="field">
-          Range end (inclusive, IST)
-          <input
-            name="ends_on"
-            type="date"
-            required
-            defaultValue={record?.ends_on}
-          />
-        </label>
-        <label className="field">
-          Visitors
-          <input
-            name="visitors"
-            type="number"
-            required
-            min="0"
-            max="2147483647"
-            defaultValue={record?.visitors}
-          />
-        </label>
-        <label className="field">
-          Pageviews
-          <input
-            name="pageviews"
-            type="number"
-            required
-            min="0"
-            max="2147483647"
-            defaultValue={record?.pageviews}
-          />
-        </label>
-      </div>
-      <label className="flex items-start gap-3 text-sm">
-        <input
-          name="published"
-          type="checkbox"
-          defaultChecked={record?.published ?? false}
-          className="mt-1 size-4 shrink-0"
-        />
-        Share these aggregate measurements with this website's organisation. The
-        website must also be shared.
-      </label>
-    </ReviewedForm>
-  );
-}
-
 export function StudioOperations({
   view,
 }: {
-  view: "portfolio" | "settings" | "analytics" | "reporting";
+  view: "portfolio" | "settings" | "reporting";
 }) {
   const [data, setData] = useState<StudioData>(),
     [message, setMessage] = useState(""),
@@ -572,9 +466,7 @@ export function StudioOperations({
             title={
               view === "reporting"
                 ? "Studio reporting"
-                : view === "analytics"
-                  ? "Website measurements"
-                  : view === "settings"
+                : view === "settings"
                     ? "Studio settings"
                     : "Case study publishing"
             }
@@ -686,42 +578,6 @@ export function StudioOperations({
           </ReviewedForm>
         </Panel>
       )}
-      {data && view === "analytics" && (
-        <>
-          {!data.websites.length && (
-            <Panel title="No websites yet">
-              <p>Add a client website before importing its analytics.</p>
-            </Panel>
-          )}
-          <RecordPages
-            label="website measurements"
-            items={data.websites}
-            identify={(site) => site.id}
-
-            render={(site) => (
-              <Panel title={site.title}>
-                <Status>
-                  {site.published ? "Shared website" : "Private website"}
-                </Status>
-                <p className="mt-2 text-sm">
-                  {
-                    data.organizations.find(
-                      (org) => org.id === site.organization_id,
-                    )?.name
-                  }
-                </p>
-                <MeasurementEditor
-                  site={site}
-                  record={data.analytics.find(
-                    (item) => item.website_id === site.id,
-                  )}
-                  saved={load}
-                />
-              </Panel>
-            )}
-          />
-        </>
-      )}
       {data && view === "reporting" && (
         <>
           <dl className="grid gap-4 sm:grid-cols-3">
@@ -769,100 +625,5 @@ export function StudioOperations({
         </>
       )}
     </WorkspaceBoard>
-  );
-}
-
-type SharedMeasurement = Omit<
-  SiteMetric,
-  "website_id" | "organization_id" | "published" | "revision"
->;
-export function ClientAnalytics({ organization }: { organization: string }) {
-  const [rows, setRows] = useState<
-      {
-        website_id: string;
-        title: string;
-        measurement: SharedMeasurement | null;
-      }[]
-    >(),
-    [message, setMessage] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch(
-      "/api/site-metrics?organization=" + encodeURIComponent(organization),
-      { cache: "no-store", signal: controller.signal },
-    )
-      .then(async (response) => {
-        const value = await response.json();
-        if (!response.ok) throw new Error(value.message);
-        if (!controller.signal.aborted) {
-          setRows(value.rows);
-          setMessage("");
-        }
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          setRows(undefined);
-          setMessage(
-            error instanceof Error
-              ? error.message
-              : "Analytics could not load.",
-          );
-        }
-      });
-    return () => controller.abort();
-  }, [organization]);
-  return (
-    <div className="grid min-w-0 gap-5">
-      {message && (
-        <Panel title="Website analytics">
-          <p role="status">{message}</p>
-        </Panel>
-      )}
-      {!rows && !message && (
-        <Panel title="Website analytics">
-          <p role="status">Loading measurements…</p>
-        </Panel>
-      )}
-      {rows?.length === 0 && (
-        <Panel title="Website analytics">
-          <p>Analytics are not configured for a shared website yet.</p>
-        </Panel>
-      )}
-      {rows && (
-        <RecordPages
-          label="website analytics"
-          items={rows}
-          identify={(site) => site.website_id}
-          render={(site) => (
-            <Panel title={site.title}>
-              {site.measurement ? (
-                <>
-                  <dl className="grid gap-4 sm:grid-cols-2">
-                    <Stat label="Visitors" value={site.measurement.visitors} />
-                    <Stat
-                      label="Pageviews"
-                      value={site.measurement.pageviews}
-                    />
-                  </dl>
-                  <p className="mt-4 break-words text-sm">
-                    {site.measurement.source} · {site.measurement.starts_on} to{" "}
-                    {site.measurement.ends_on}, inclusive · IST
-                  </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Aggregate report imported by the studio. Last updated{" "}
-                    {meetingTime(site.measurement.updated_at)} IST.
-                  </p>
-                </>
-              ) : (
-                <p>
-                  No approved measurements have been shared for this website
-                  yet.
-                </p>
-              )}
-            </Panel>
-          )}
-        />
-      )}
-    </div>
   );
 }

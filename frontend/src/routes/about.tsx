@@ -25,7 +25,7 @@ function About() {
         <div>
           <SectionHeading label="How we work" title="Build the useful part first." />
           <p className="mt-5 max-w-xl text-muted-foreground">We start by asking what your customer needs to do. That might be finding your menu, checking what’s in stock or booking an appointment. From there we agree on the smallest version worth shipping and what it will take to keep it running.</p>
-          <p className="mt-4 max-w-xl text-muted-foreground">Northfield brings website projects, custom design and editable Canva concepts into one studio. The work shown on this site is labelled as concept work.</p>
+          <p className="mt-4 max-w-xl text-muted-foreground">Northfield brings website projects, custom design and Canva artwork into one studio. Explore Dhruv Khirsariya’s websites, event posters and brand identities in the portfolio.</p>
         </div>
       </section>
     </>

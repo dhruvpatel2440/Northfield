@@ -3,7 +3,6 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { setInterval as interval } from "node:timers";
 import { z } from "zod";
 import { authContext, identity } from "./auth.server";
-import { founderClient } from "./local-founder.server";
 import { notificationKinds, renderNotificationEmail } from "./notification-email";
 
 const endpoint = "https://api.brevo.com/v3/smtp/";
@@ -122,24 +121,13 @@ export async function handleNotifications(request: Request) {
     const reply = (body: object, status = 200) => Response.json(body, { status, headers: context.headers });
     if (!user) return reply({ message: "Please sign in." }, 401);
     if (!user.founder || (!user.mfa && !user.localMfaBypass)) return reply({ message: "Founder verification required." }, 403);
-    const studio = founderClient(request, user, context.client);
-    if (request.method === "GET") {
-      const result = await studio.rpc("notification_console", { p_action: "list", p_id: null });
-      if (result.error) throw result.error;
-      const data = z.object({ status: z.literal("ok") }).passthrough().parse(result.data);
-      const config = notificationConfiguration();
-      return reply({ ...data, enabled: config.enabled, mode: config.mode, dailyLimit: config.dailyLimit });
-    }
+    if (request.method === "GET") return reply({ message: "Email management has been removed. Use Notifications for account updates." }, 410);
     if (request.method !== "POST") return reply({ message: "Use GET or POST." }, 405);
     if (request.headers.get("origin") !== process.env["NORTHFIELD_APP_ORIGIN"] || request.headers.get("sec-fetch-site") === "cross-site") return reply({ message: "Open Founder Console directly." }, 403);
     if (request.headers.get("content-type")?.split(";")[0] !== "application/json") return reply({ message: "Send JSON." }, 415);
-    const value = z.discriminatedUnion("action", [z.strictObject({ action: z.literal("process") }), z.strictObject({ action: z.literal("retry"), id: z.uuid() })]).parse(await readJson(request));
-    if (value.action === "retry") {
-      const result = await studio.rpc("notification_console", { p_action: "retry", p_id: value.id });
-      if (result.error) throw result.error;
-      const payload = z.object({ status: z.string() }).parse(result.data);
-      if (payload.status !== "saved") return reply({ message: "Only confirmed failures below the retry limit can be retried. Uncertain sends need provider reconciliation." }, 409);
-    }
+    const value = await readJson(request);
+    if (value && typeof value === "object" && Reflect.get(value, "action") === "retry") return reply({ message: "Email management retry has been removed." }, 410);
+    z.strictObject({ action: z.literal("process") }).parse(value);
     return reply(await dispatchProjectNotifications());
   } catch (error) {
     const invalid = error instanceof z.ZodError || error instanceof SyntaxError;

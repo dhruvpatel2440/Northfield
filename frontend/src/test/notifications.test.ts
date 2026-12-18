@@ -81,3 +81,10 @@ it("leaves a durable leased message for reconciliation when storing the provider
   await expect(dispatchProjectNotifications()).resolves.toMatchObject({ enabled: true });
   expect(mocks.serviceRpc.mock.calls.filter(([, args]) => args.p_action === "claim")).toHaveLength(1);
 });
+
+it("removes email-console history and retry without removing delivery processing", async () => {
+ expect((await handleNotifications(new Request("http://127.0.0.1:4173/api/notifications"))).status).toBe(410);
+ expect((await handleNotifications(new Request("http://127.0.0.1:4173/api/notifications",{method:"POST",headers:{origin:"http://127.0.0.1:4173","content-type":"application/json"},body:JSON.stringify({action:"retry",id:crypto.randomUUID()})}))).status).toBe(410);
+ expect(mocks.rpc).not.toHaveBeenCalled();
+ expect((await handleNotifications(new Request("http://127.0.0.1:4173/api/notifications",{method:"POST",headers:{origin:"http://127.0.0.1:4173","content-type":"application/json"},body:JSON.stringify({action:"process"})}))).status).toBe(200);
+});

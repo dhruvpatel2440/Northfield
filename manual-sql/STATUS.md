@@ -1,6 +1,37 @@
 # Manual SQL execution record
 
+## Retirement cleanup validation passed - 18 December 2026
+
+Owner supplied successful file **45-retired-pages-validation.sql** metadata; file **44** is inferred owner applied. All seven boolean checks are true: dedicated tables removed, retired functions removed, no retired-table function references, local-adapter retired operations removed, shared tables/RLS preserved, and studio RPC grants safe.
+
+Shared counts match the actual file 43 preflight exactly: projects=4, updates=1, files=6, inbox=6, invoices=3, documents=1, mail_events=28, mail_outbox=24. Shared records were retained. No repeat file 44, further cleanup or fixture creation is required. Frontend/backend retirement is deployed as dpl_AGnyqFUNnFjMR63neWvi3U1LT1hp; database retirement metadata is now owner-validated. No agent-run hosted SQL occurred. Signed-in post-cleanup workflow acceptance remains separate from schema validation. This supersedes all earlier pending-44/45 wording below.
+
+
+
+## Retirement deployment/preflight update - 18 December 2026
+
+**File 43 passed by actual owner result. File 44/45 remain pending.** Studio hashes and the six table-referencing functions match; no dependent views. The owner reported 1 website and 0 measurements. Shared baseline: 4 projects, 1 update, 6 files, 6 inbox items, 3 invoices, 1 document, 28 mail events and 24 outbox rows.
+
+Compatible backend is now deployed as **dpl_AGnyqFUNnFjMR63neWvi3U1LT1hp** (READY). Live health/public catalogue pass; websites/site-metrics return 410 and retained APIs/workspaces remain auth protected. The deployment prerequisite is satisfied. Owner may run **44-retire-workspace-pages.sql** once after exporting the dedicated website if needed, then read-only **45-retired-pages-validation.sql**, returning complete JSON. File 44 is destructive only to the dedicated website/measurement tables; it preserves shared module data. No remote SQL or table deletion was executed by the agent. Earlier pending-preflight/deployment wording below is superseded.
+
+## Retired workspace backend cleanup - 18 December 2026
+
+**Prepared only; not applied.** Owner confirmed retaining remaining screens/features and shared records while separating the four retired pages. New read-only **43-retired-pages-preflight.sql**, destructive owner-run **44-retire-workspace-pages.sql**, and read-only **45-retired-pages-validation.sql** are prepared. File 44 matches canonical `frontend/supabase/migrations/20261218010000_retire_workspace_pages.sql`.
+
+Run **43 only** first and return the complete JSON. Wait for preflight review and compatible backend deployment before 44. The existing frontend-only live release is not compatible with dropping the website table because its server still queries it. New local backend no longer makes that query. [Exact SQL Editor steps, dependencies, expected hashes/results, backup and validation](RETIRED-WORKSPACE-PAGES.md).
+
+File 44 removes `public.space_websites`, `northfield_private.site_measurements`, dedicated website/analytics helpers and old email-console list/retry RPC. It does not delete shared attachments, updates, mail/inbox history, billing/fulfillment/documents or Storage objects. Existing shared services remain owned by Projects/Design/Notifications. Schema guards, explicit object drops without CASCADE, and transaction rollback protect unrelated dependencies. Local PGlite replay verifies row retention and preserved MFA/tenant boundaries; it is not hosted acceptance. No hosted SQL, remote data write, fixture, email or deployment has been performed for this backend cleanup.
+
+
+## Vercel OTP limits — 17 December 2026
+
+Owner supplied file 42 validation screenshot with RLS, security definer, empty search path and service execution true, and anonymous execution, authenticated execution and direct service table access false. File 41 is inferred owner applied. Do not repeat 41. No agent-run remote SQL occurred. Local SQL replay, typecheck, Vercel build and 29 focused auth tests passed. Hosted email delivery remains unverified.
+
 Prepared 15 December 2026. No new remote SQL was executed to prepare this handoff.
+
+## Owner Canva portfolio replacement
+
+Owner-supplied file 40 result passed: `canva_published = 4` and `remaining_sample_slugs = []`. File 39 is inferred applied. The result confirms the database publication state. Hosted preview assets and page rendering have yet to be verified.
 
 ## Module 12 system documents — 17 December 2026
 
@@ -203,3 +234,16 @@ Files 11/12: **owner reported applied / owner reported metadata validation passe
 ### Local runtime verification after 09-12
 
 15 December 2026: fresh typecheck/lint and 188 local tests across 39 files passed. An email-source UTF-8 build error was corrected, production build then passed, and 12 focused post-repair tests passed. New preview restarted on port 4173; public pages/health and signed-out protected routes/APIs passed smoke checks. Published portfolio/catalogue reads went through ordinary application requests after owner metadata validation. No authenticated hosted write, real email or fixture creation is claimed. Owner has authorised controlled synthetic live acceptance and mail to the stated inbox; browser founder sign-in is pending. No more SQL is currently requested for 09-12.
+
+
+## Founder registered-email verification - 18 December 2026
+
+The owner chose registered-email OTP in place of founder QR/authenticator setup; client login and existing design/features remain. File 46 preflight matched the expected central guard hash and auth.sessions schema. Owner supplied file 48 validation with all seven protection booleans true, stored_session_rows=0 and active_email_proofs=0. File 47 is inferred owner-applied; do not rerun it. No agent remote SQL, native factor removal, secret upload, real email or live fixture was performed.
+
+The implementation uses password plus an eight-digit five-minute email code, a signed browser/session-bound cookie, five guesses, 60-second resend cooldown and five sends/hour. A successful proof lasts at most one hour and is checked against the active Auth session, current founder role/email and password AMR by the central database guard. Native aal2 and guarded local-only bypass remain; this app proof does not mint native aal2 JWTs. See manual-sql/FOUNDER-EMAIL-VERIFICATION.md. The UI removes QR enrollment and offers resend/existing-code recovery. Existing transactional mail remains shared with retained workflows.
+
+Local full suite: 435 tests / 80 files passed; final existing-code UI refinement additionally passed all 3 UI tests. Production application release is complete as recorded below; no live email delivery or signed-in founder acceptance has been claimed.
+
+Final local release checks: typecheck, focused ESLint, Vercel-preset production build, PDFKit plus 11-dependency packaging and git diff --check passed. Production release dpl_AxkRybRhUNHYuvo5W5oANKCZQiFL is READY on northfield-sepia.vercel.app; secondary northfield-dhruvpatel2440s-projects.vercel.app is also assigned.
+
+Production verification: homepage, health, catalogue and login return 200; signed-out Console and Client Space return 303 to /login; protected studio API returns 401; retired Websites and Site Metrics APIs return 410. Secondary alias health is 200. The deployed public login bundle contains founder email send/verify and existing-code recovery labels, with no old Setup key label. Vercel build logs confirm PDFKit plus 11 dependencies packaged. The five-minute deployment-scoped error/fatal runtime scan returned no entries. No real email, signed-in founder operation, Auth factor change or live fixture was performed. Owner should sign out and sign in with the founder password, request the email code and verify it to complete real-delivery acceptance.

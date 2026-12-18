@@ -36,7 +36,7 @@ export function SectionHeading({ label, title, children }: { label: string; titl
   );
 }
 
-export function ProjectImage({ project }: { project: CaseStudy & { cover_url?: string } }) {
+export function ProjectImage({ project }: { project: Omit<CaseStudy, "sector"> & { cover_url?: string } }) {
   if (project.cover_url) return <img src={project.cover_url} alt={project.title + " · " + project.label} width={1440} height={960} loading="lazy" decoding="async" className="size-full object-cover" />;
   if (project.slug === "ember-and-oat-cafe-menu") {
     return <img src="/media/ember-and-oat.webp" {...responsiveImage("/media/ember-and-oat.webp")} width={1440} height={960} loading="lazy" decoding="async" alt="Ember & Oat's concept café menu on a phone beside a cup of coffee" className="size-full object-cover" />;

@@ -37,14 +37,18 @@ it.each([false, true])("retains selected files and unsaved forms during focus ch
 });
 
 it("preserves client file selection while workspace data refreshes after the picker closes", async () => {
-  const data = { email: "client@example.com", organization: "org", organizations: [{ id: "org", name: "Client", role: "owner" }], projects: [project] };
+  const data = { email: "client@example.com", organization: "org", organizations: [{ id: "org", name: "Client", role: "owner" }], projects: [{ ...project, status: "planning", revision: 1 }], approvals: [], milestones: [], updates: [], feedback: [] };
   let finishRefresh!: (value: Response) => void;
   let reads = 0;
   vi.stubGlobal("fetch", vi.fn((url: string) => {
     if (url === "/api/space") return ++reads === 1 ? Promise.resolve(reply(data)) : new Promise<Response>(resolve => { finishRefresh = resolve; });
     return Promise.resolve(reply({ files: [] }));
   }));
-  render(<LiveClientSpace tabs={[]} current="files" onSelect={vi.fn()} />);
+  render(<LiveClientSpace tabs={[]} current="projects" onSelect={vi.fn()} />);
+  const disclosure = await screen.findByText("Project files and deliverables");
+  const details = disclosure.closest("details")!;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
   const input = await screen.findByLabelText("Upload project asset");
   fireEvent.change(input, { target: { files: [new File(["bytes"], "logo.png")] } });
   fireEvent.focus(window);

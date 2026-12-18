@@ -2,6 +2,7 @@ import { DocumentDownloads } from "./DocumentDownloads";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CartScreen } from "../site/LiveCheckout";
+import { ProductArtwork } from "../site/ProductArtwork";
 import { TemplateRevealCards } from "../site/TemplateRevealCards";
 import { ArtCover } from "../site/ArtCover";
 import { primaryAction, secondaryAction } from "../site/Content";
@@ -207,7 +208,7 @@ export function TemplateBrowse() {
             <p>No templates match these filters.</p>
           ) : (
             <>
-              <TemplateRevealCards products={page.map(productPresentation)} />
+              <TemplateRevealCards products={page.map(productPresentation)} onSelect={setSelected} />
               <BatchControls
                 offset={offset}
                 total={items.length}
@@ -243,13 +244,15 @@ export function TemplateBrowse() {
                       "not available for purchase yet"}{" "}
                     · {current.terms || "The studio is preparing the license."}
                   </p>
-                  <Link
-                    to="/market/$slug"
-                    params={{ slug: current.slug }}
-                    className="inline-link mt-3"
-                  >
-                    Preview and pack details
-                  </Link>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm">{current.description}</p>
+                  <p className="mt-2 text-sm">Sizes: {current.dimensions}</p>
+                  <details className="mt-3">
+                    <summary className="inline-link cursor-pointer">Preview and pack details</summary>
+                    <ProductArtwork product={productPresentation(current)} />
+                    {productPresentation(current).previews?.map((src, index) => (
+                      <img key={src} src={src} alt={`${current.title} preview ${index + 1}`} className="mt-4 h-auto w-full" loading="lazy" />
+                    ))}
+                  </details>
                   <div className="mt-4">
                     <button
                       type="button"

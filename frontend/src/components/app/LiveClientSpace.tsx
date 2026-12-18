@@ -4,10 +4,8 @@ import { IntakeEntry } from "../site/IntakeForms";
 import { CheckoutScreen } from "../site/LiveCheckout";
 import { TemplateOrders, BuyerPurchases } from "./TemplateOrders";
 import type { ActionContext } from "@/lib/auth-destination";
-import { ClientAnalytics } from "./StudioOperations";
 import { Design } from "./Design";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { safeWebsiteUrl } from "@/lib/websites-contract";
 import { Link } from "@tanstack/react-router";
 import { Panel, Status, type NavTab } from "./Workspace";
 import { WorkspaceOverview } from "./WorkspaceOverview";
@@ -17,7 +15,7 @@ import { primaryAction, secondaryAction } from "@/components/site/Content";
 import type { SpaceAction, SpaceData } from "@/lib/space-contract";
 import { ClientProfileForm } from "./ClientProfileForm";
 import { ClientBilling } from "./Billing";
-import { ProjectFileLibrary, ProjectFilesDisclosure } from "./ProjectFiles";
+import { ProjectFilesDisclosure } from "./ProjectFiles";
 import { Subscriptions } from "./Subscriptions";
 import { Meetings } from "./Meetings";
 import { RetainedViews } from "./RetainedViews";
@@ -134,24 +132,15 @@ function SpacePanel({ tab, data, refresh, handoff, active, onOpenNotification }:
       <Link to="/start" search={{}} className={secondaryAction}>Start a project</Link>
     </div>
   </Panel>;
-  if (tab === "analytics" && data.organization) return <ClientAnalytics organization={data.organization} />;
   if (tab === "design") return <Design organization={data.organization} />;
   if (tab === "projects") return <Projects data={data} refresh={refresh} />;
-  if (tab === "files") return <ProjectFileLibrary projects={data.projects} onChanged={refresh} />;
   if (tab === "support") return <Support data={data} refresh={refresh} />;
-  if (tab === "websites") return <div className="workspace-card-stack">{!data.websites.length && <Panel title="Your websites"><p>Your site details will appear once the studio publishes them.</p></Panel>}<RecordPages label="websites" items={data.websites} identify={site => site.id} render={site => <Panel title={site.title}>
-    <dl className="grid gap-3 text-sm"><div><dt>Domain</dt><dd>{site.domain_status}</dd></div><div><dt>Hosting</dt><dd>{site.hosting_status}</dd></div><div><dt>Renewal</dt><dd>{date(site.renewal_date)}</dd></div></dl>
-    <div className="mt-5 flex flex-wrap gap-3">{safeWebsiteUrl(site.live_url) && <a className={primaryAction} href={safeWebsiteUrl(site.live_url)} target="_blank" rel="noopener noreferrer">Open website</a>}{safeWebsiteUrl(site.preview_url) && <a className={secondaryAction} href={safeWebsiteUrl(site.preview_url)} target="_blank" rel="noopener noreferrer">Open preview</a>}</div>
-  </Panel>} /></div>;
   if (tab === "overview") return <WorkspaceOverview workspace="client" data={data} />;
-  if (tab === "communications") return <div className="workspace-card-stack"><RecordPages label="project updates" items={data.updates} identify={item => item.id} render={item => <Panel title={data.projects.find(project => project.id === item.project_id)?.title ?? "Shared project update"}><p className="mt-2 whitespace-pre-wrap break-words">{item.body}</p><p className="mt-2 text-xs text-muted-foreground">{date(item.created_at)}</p></Panel>} />{!data.updates.length && <Panel title="Shared project updates"><p>No shared updates yet. You can contact the studio through Support.</p></Panel>}</div>;
   const staged: Record<string, [string, string]> = {
     design: ["Design requests", "Design briefs and revision tracking will appear when the studio activates design services for your account."],
-    files: ["Project files", "The studio will enable uploads and downloads after your private file storage is configured."],
     billing: ["Your billing", "Invoices and payment instructions will appear when billing is activated."],
     subscription: ["Your plan", "Your confirmed care plan and renewal details will appear here."],
     meetings: ["Meetings and notes", "Confirmed meetings and shared notes will appear here when scheduling is activated."],
-    analytics: ["Website activity", "Analytics have not been connected for this website yet."],
   };
   const content = staged[tab] ?? ["Client Space", "Choose a section to view your project."];
   return <Panel title={content[0]!}><p>{content[1]}</p></Panel>;

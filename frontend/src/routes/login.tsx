@@ -19,9 +19,8 @@ export function AccountPage({ initialMode = "login" }: { initialMode?: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [recovery, setRecovery] = useState(false);
   const [email, setEmail] = useState("");
-  const [factorId, setFactorId] = useState("");
-  const [qr, setQr] = useState("");
-  const [setupKey, setSetupKey] = useState("");
+  const [mfaSent, setMfaSent] = useState(false);
+  const [founderEmailHint, setFounderEmailHint] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -66,9 +65,9 @@ export function AccountPage({ initialMode = "login" }: { initialMode?: Mode }) {
     }
     setPending(true); setMessage("");
     try {
-      const action = mode === "mfa" && !factorId ? "mfa-setup" : mode;
+      const action = mode === "mfa" && !mfaSent ? "mfa-send" : mode;
       const { response, result } = await send(action, {
-        email, password: form.get("password"), confirmPassword: form.get("confirmPassword"), token: form.get("code"), code: form.get("code"), factorId,
+        email, password: form.get("password"), confirmPassword: form.get("confirmPassword"), token: form.get("code"), code: form.get("code"),
         type: recovery ? "recovery" : "signup", ...(profile ? { profile, consent: form.has("consent") } : {}),
       });
       if (!response.ok) { setMessage(result.message ?? "Couldn’t complete this request."); return; }
@@ -77,7 +76,7 @@ export function AccountPage({ initialMode = "login" }: { initialMode?: Mode }) {
         if(session.ok) { const account=await session.json(); observeActionAccount(account.id); }
         window.location.assign(result.destination); return;
       }
-      if (result.factorId) { setFactorId(result.factorId); setQr(result.qr ?? ""); setSetupKey(result.setupKey ?? ""); }
+      if (result.sent) { setMfaSent(true); setFounderEmailHint(result.emailHint ?? "your registered email"); }
       if (mode === "signup") { setRecovery(false); setMode("verify"); }
       setMessage(result.message ?? "");
     } catch { setMessage("Couldn’t reach account access. Please retry."); }
@@ -101,17 +100,14 @@ export function AccountPage({ initialMode = "login" }: { initialMode?: Mode }) {
         </div>}
         {["signup", "password"].includes(mode) && <label className="field" htmlFor="account-confirm">Confirm password<input id="account-confirm" name="confirmPassword" type={visible ? "text" : "password"} required minLength={12} maxLength={128} autoComplete="new-password" /></label>}
         {mode === "signup" && <label className="flex items-start gap-3 text-sm"><input name="consent" type="checkbox" required className="mt-1 size-4 shrink-0" /><span>I agree to the <Link to="/legal" hash="terms" className="underline">terms</Link> and <Link to="/legal" hash="privacy" className="underline">privacy policy</Link>.</span></label>}
-        {mode === "mfa" && <div className="grid min-w-0 gap-4 text-sm">
-          <p>{qr ? "In Google Authenticator, Microsoft Authenticator or your preferred authenticator, choose Add account → Scan QR code. Scan with the authenticator’s scanner, then enter the six-digit code it generates below." : factorId ? "Open the Northfield entry in your authenticator app and enter its current six-digit code." : "First sign in with your founder account, then set up or open its authenticator."}</p>
-          {qr && <div className="mx-auto w-full max-w-80 rounded-2xl border border-rule bg-white p-4"><img src={qr.startsWith("data:") ? qr : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(qr)} alt="Northfield authenticator setup QR code" className="block aspect-square h-auto w-full" style={{ imageRendering: "pixelated" }} /></div>}
-          {setupKey && <details className="workspace-disclosure"><summary>Can’t scan? Enter a setup key instead</summary><div className="grid min-w-0 gap-3 p-4"><p>In your authenticator, choose Enter a setup key. Name the account Northfield and select Time based.</p><label className="field" htmlFor="mfa-setup-key">Setup key<input id="mfa-setup-key" readOnly value={setupKey} autoComplete="off" autoCapitalize="none" spellCheck={false} className="font-mono" onFocus={event => event.currentTarget.select()} /></label><p className="text-xs text-muted-foreground">Keep this key private. Select it to copy manually; it is shown only during this setup.</p></div></details>}
-          {factorId && <p className="text-xs text-muted-foreground">Use the newest code before it changes. If a code is rejected, check that your phone’s date and time are set automatically. An email verification code will not work here.</p>}
-        </div>}
-        {(mode === "verify" || (mode === "mfa" && factorId)) && <label className="field" htmlFor="account-code">{mode === "verify" ? "Email verification code" : "Authenticator code"}<input id="account-code" name="code" required inputMode="numeric" pattern={mode === "verify" ? "[0-9]{6,8}" : "[0-9]{6}"} autoComplete="one-time-code" /></label>}
+        {mode === "mfa" && <p className="text-sm">{mfaSent ? `Enter the eight-digit code sent to ${founderEmailHint}. The code expires in five minutes.` : "Sign in with your founder password, then request a code sent to your registered email address."}</p>}
+        {(mode === "verify" || (mode === "mfa" && mfaSent)) && <label className="field" htmlFor="account-code">{mode === "verify" ? "Email verification code" : "Founder email code"}<input id="account-code" name="code" required inputMode="numeric" pattern={mode === "verify" ? "[0-9]{6,8}" : "[0-9]{8}"} maxLength={8} autoComplete="one-time-code" /></label>}
         <p role="status" aria-live="polite" className="break-words text-sm">{message}</p>
-        <button type="submit" disabled={pending} className={primaryAction}>{pending ? "Please wait…" : mode === "mfa" ? factorId ? "Verify authenticator code" : "Open authenticator setup" : titles[mode]}</button>
+        <button type="submit" disabled={pending} className={primaryAction}>{pending ? "Please wait…" : mode === "mfa" ? mfaSent ? "Verify founder email code" : "Send founder email code" : titles[mode]}</button>
+        {mode === "mfa" && !mfaSent && <button type="button" disabled={pending} className={secondaryAction} onClick={() => { setMfaSent(true); setFounderEmailHint("your registered email"); setMessage(""); }}>I already have a founder code</button>}
+        {mode === "mfa" && mfaSent && <button type="button" disabled={pending} className={secondaryAction} onClick={async () => { setPending(true); setMessage(""); try { const { response, result } = await send("mfa-send", {}); if (response.ok && result.destination) window.location.assign(result.destination); else setMessage(result.message ?? "Please retry."); } catch { setMessage("Couldn’t request a code. Please retry."); } finally { setPending(false); } }}>Resend founder code</button>}
         {(mode === "verify" || mode === "login") && <button type="button" disabled={pending} className={secondaryAction} onClick={() => void resend()}>Resend verification code</button>}
-        <div className="flex flex-wrap gap-3">{(["login", "signup", "recover", "mfa"] as const).filter(next => next !== mode).map(next => <button key={next} type="button" disabled={pending} className={secondaryAction} onClick={() => { setMode(next); setMessage(""); setVisible(false); setFactorId(""); setQr(""); setSetupKey(""); }}>{titles[next]}</button>)}</div>
+        <div className="flex flex-wrap gap-3">{(["login", "signup", "recover", "mfa"] as const).filter(next => next !== mode).map(next => <button key={next} type="button" disabled={pending} className={secondaryAction} onClick={() => { setMode(next); setMessage(""); setVisible(false); setMfaSent(false); setFounderEmailHint(""); }}>{titles[next]}</button>)}</div>
       </form>
     </section>
   </>;
